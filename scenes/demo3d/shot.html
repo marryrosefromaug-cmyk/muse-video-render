@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Demo 3D — Actions render test</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#out{display:block;margin:auto;max-width:100%;max-height:100%}#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="out"></canvas>
+<canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+const Q = new URLSearchParams(location.search);
+const scale = parseFloat(Q.get('scale') || '0.5');
+const CFG = { fps: 30, duration: 4, width: 720, height: 1280 };
+const W = Math.round(CFG.width * scale), H = Math.round(CFG.height * scale);
+const out = document.getElementById('out'); out.width = W; out.height = H;
+const ctx = out.getContext('2d');
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true });
+renderer.setSize(W, H);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1020);
+const camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 100);
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 5, 4); scene.add(key);
+const rim = new THREE.PointLight(0x22d3ee, 30); rim.position.set(-4, 2, -3); scene.add(rim);
+const knot = new THREE.Mesh(
+  new THREE.TorusKnotGeometry(1.15, 0.36, 160, 24),
+  new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.32, metalness: 0.15 }));
+scene.add(knot);
+const ring = new THREE.Mesh(
+  new THREE.TorusGeometry(2.05, 0.045, 12, 90),
+  new THREE.MeshStandardMaterial({ color: 0x22d3ee, roughness: 0.4 }));
+ring.rotation.x = Math.PI / 2.4; scene.add(ring);
+
+function drawFrame(t) {
+  const u = t / CFG.duration;
+  knot.rotation.set(t * 0.7, t * 1.1, 0);
+  ring.rotation.z = t * 0.5;
+  const dist = 7.5 - 2.6 * (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, u * 1.15)));
+  camera.position.set(Math.sin(t * 0.35) * 1.2, 0.6, dist);
+  camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+  ctx.drawImage(renderer.domElement, 0, 0, W, H);
+  // caption pill (crisp 2D overlay, same style rule as production scenes)
+  const label = 'THREE.JS ON ACTIONS';
+  ctx.font = `700 ${Math.round(W * 0.052)}px system-ui, sans-serif`;
+  const tw = ctx.measureText(label).width, pad = W * 0.045;
+  const bw = tw + pad * 2, bh = W * 0.105, bx = (W - bw) / 2, by = H - bh - H * 0.07;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, bh / 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, W / 2, by + bh / 2 + 1);
+  ctx.font = `500 ${Math.round(W * 0.04)}px system-ui, sans-serif`;
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillText('t=' + t.toFixed(2) + 's', W / 2, H * 0.055);
+}
+window.__info = { fps: CFG.fps, frames: CFG.fps * CFG.duration, width: W, height: H, duration: CFG.duration };
+window.__frame = (i, type = 'image/jpeg', q = 0.95) => { drawFrame(i / CFG.fps); return out.toDataURL(type, q); };
+drawFrame(0);
+window.__ready = true;
+</script>
+</body>
+</html>

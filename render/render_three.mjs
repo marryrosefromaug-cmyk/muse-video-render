@@ -20,6 +20,7 @@ const sceneDir = path.resolve(opt('scene-dir', 'scenes/demo3d'));
 const chunk = parseInt(opt('chunk', '0'), 10);
 const chunks = parseInt(opt('chunks', '1'), 10);
 const scale = opt('scale', '0.5');
+const rs = opt('rs', '');
 const outFile = path.resolve(opt('out', 'out/chunk.mp4'));
 if (!fs.existsSync(path.join(sceneDir, 'shot.html'))) { console.error('no shot.html in ' + sceneDir); process.exit(1); }
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
@@ -75,7 +76,7 @@ page.on('console', m => { const t = m.text(); if (!/GPU stall|Automatic fallback
 let startupError = null;
 page.on('pageerror', e => { console.error('[page error]', e.message); if (!startupError) startupError = e; });
 
-await page.goto(`http://127.0.0.1:${port}/project/shot.html?scale=${scale}&render=1`, { waitUntil: 'load', timeout: 120000 });
+await page.goto(`http://127.0.0.1:${port}/project/shot.html?scale=${scale}&render=1${rs ? '&rs=' + rs : ''}`, { waitUntil: 'load', timeout: 120000 });
 for (const t0 = Date.now(); !(await page.evaluate(() => window.__ready === true)); await new Promise(r => setTimeout(r, 250))) {
   if (startupError) { console.error('startup failed'); await browser.close(); server.close(); process.exit(1); }
   if (Date.now() - t0 > 300000) { console.error('timed out waiting for window.__ready'); await browser.close(); server.close(); process.exit(1); }

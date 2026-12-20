@@ -19,6 +19,10 @@ on:
         description: "Render scale (0.5 = 360x640 demo, 1 = full)"
         required: true
         default: "0.5"
+      rs:
+        description: "Internal 3D scale (0.75 = sharper, 1 = full)"
+        required: false
+        default: "0.75"
       audio_tools:
         description: "Kokoro + Whisper install/smoke test bhi chalao"
         type: boolean
@@ -79,6 +83,7 @@ jobs:
             --chunk ${{ matrix.chunk }} \
             --chunks ${{ inputs.chunks }} \
             --scale "${{ inputs.scale }}" \
+            --rs "${{ inputs.rs }}" \
             --out out/chunk_$(printf %03d ${{ matrix.chunk }}).mp4
       - uses: actions/upload-artifact@v4
         with:

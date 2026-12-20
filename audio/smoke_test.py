@@ -27,7 +27,14 @@ print(f"kokoro ok: {len(samples) / sample_rate:.2f}s wav @ {sample_rate}Hz -> ou
 from faster_whisper import WhisperModel
 
 model = WhisperModel("tiny", device="cpu", compute_type="int8")
-segments, info = model.transcribe("out/kokoro-demo.wav", language="en", word_timestamps=True)
+# Pass samples array (16kHz float32) instead of file path: avoids PyAV
+# version incompatibilities in faster-whisper's decode_audio.
+import numpy as np
+
+audio16k = np.interp(
+    np.linspace(0, len(samples) - 1, int(len(samples) * 16000 / sample_rate)),
+    np.arange(len(samples)), samples).astype(np.float32)
+segments, info = model.transcribe(audio16k, language="en", word_timestamps=True)
 words = []
 for seg in segments:
     print(f"[{seg.start:.2f}-{seg.end:.2f}] {seg.text.strip()}")

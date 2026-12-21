@@ -62,7 +62,8 @@ const browser = await puppeteer.launch({ executablePath: exe, headless: 'new', p
 const page = await browser.newPage();
 // Serve three/fontsource from repo node_modules (pinned, offline) instead of CDN.
 const CDN = [[/^https:\/\/cdn\.jsdelivr\.net\/npm\/three@[^/]+\//, 'node_modules/three/'],
-             [/^https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/montserrat@[^/]+\//, 'node_modules/@fontsource/montserrat/']];
+             [/^https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/montserrat@[^/]+\//, 'node_modules/@fontsource/montserrat/'],
+             [/^https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/anton@[^/]+\//, 'node_modules/@fontsource/anton/']];
 await page.setRequestInterception(true);
 page.on('request', req => {
   const u = req.url().split('?')[0];

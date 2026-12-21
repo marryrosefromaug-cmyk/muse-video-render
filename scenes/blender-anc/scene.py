@@ -344,7 +344,6 @@ if ENGINE == 'CYCLES':
     scene.render.use_persistent_data = True
 elif ENGINE == 'BLENDER_EEVEE_NEXT':
     scene.eevee.taa_render_samples = SAMPLES
-    scene.eevee.use_shadow = True
 
 scene.frame_start, scene.frame_end = F_START, F_END
 t0 = time.time()

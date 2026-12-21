@@ -70,6 +70,7 @@ jobs:
           nproc; free -h | head -2
       - name: Render frames ${{ inputs.frame_start }}-${{ inputs.frame_end }}
         run: |
+          set -o pipefail
           mkdir -p out
           start=$(date +%s)
           ./blender-dist/blender -b -noaudio \
@@ -79,7 +80,8 @@ jobs:
             "${{ inputs.res_x }}" "${{ inputs.res_y }}" \
             "${{ inputs.samples }}" JPEG 2>&1 | tee render.log
           echo "RENDER_STEP_SECONDS=$(( $(date +%s) - start ))"
-          grep RENDER_DONE render.log || true
+          grep RENDER_DONE render.log
+          test "$(ls out/ | wc -l)" -gt 0
           ls out/ | wc -l; ls -lh out/ | head -5
       - uses: actions/upload-artifact@v4
         with:

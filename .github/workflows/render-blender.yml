@@ -1,0 +1,90 @@
+name: Render Blender chunk
+
+# Manual trigger: Actions tab -> Render Blender chunk -> Run workflow
+# Ek job = ek frame-range chunk. 60s/24fps video ke liye 20 chunks x 72
+# frames parallel chalao (har run ek chunk), frames artifact se download.
+# Scene contract: bpy python script, CLI args:
+#   ENGINE OUT_DIR FRAME_START FRAME_END RES_X RES_Y SAMPLES FORMAT
+on:
+  workflow_dispatch:
+    inputs:
+      scene:
+        description: "Scene python file"
+        required: true
+        default: "scenes/blender-anc/scene.py"
+      frame_start:
+        description: "Pehla frame"
+        required: true
+        default: "1"
+      frame_end:
+        description: "Aakhri frame"
+        required: true
+        default: "30"
+      res_x:
+        description: "Width"
+        required: true
+        default: "1080"
+      res_y:
+        description: "Height"
+        required: true
+        default: "1920"
+      samples:
+        description: "Eevee TAA samples / Cycles samples"
+        required: true
+        default: "16"
+      engine:
+        description: "BLENDER_EEVEE_NEXT ya CYCLES"
+        required: true
+        default: "BLENDER_EEVEE_NEXT"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender tarball
+        id: blender-cache
+        uses: actions/cache@v4
+        with:
+          path: blender.tar.xz
+          key: blender-4.5.17-linux-x64-tarxz
+      - name: Download Blender 4.5.17 (mirror, official 403 deta hai)
+        if: steps.blender-cache.outputs.cache-hit != 'true'
+        run: |
+          start=$(date +%s)
+          curl -L --fail -o blender.tar.xz \
+            https://ftp.halifax.rwth-aachen.de/blender/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz
+          echo "DOWNLOAD_SECONDS=$(( $(date +%s) - start ))"
+          ls -lh blender.tar.xz
+      - name: Extract Blender + EGL libs (Eevee headless ke liye)
+        run: |
+          start=$(date +%s)
+          mkdir -p blender-dist
+          tar -xf blender.tar.xz -C blender-dist --strip-components=1
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri \
+            libxkbcommon0 libsm6 libice6 libxi6 libxxf86vm1 libxfixes3 libxrender1
+          echo "SETUP_SECONDS=$(( $(date +%s) - start ))"
+          ./blender-dist/blender --version | head -1
+          nproc; free -h | head -2
+      - name: Render frames ${{ inputs.frame_start }}-${{ inputs.frame_end }}
+        run: |
+          mkdir -p out
+          start=$(date +%s)
+          ./blender-dist/blender -b -noaudio \
+            --python "${{ inputs.scene }}" -- \
+            "${{ inputs.engine }}" out \
+            "${{ inputs.frame_start }}" "${{ inputs.frame_end }}" \
+            "${{ inputs.res_x }}" "${{ inputs.res_y }}" \
+            "${{ inputs.samples }}" JPEG 2>&1 | tee render.log
+          echo "RENDER_STEP_SECONDS=$(( $(date +%s) - start ))"
+          grep RENDER_DONE render.log || true
+          ls out/ | wc -l; ls -lh out/ | head -5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-frames-${{ inputs.frame_start }}-${{ inputs.frame_end }}
+          path: |
+            out/
+            render.log
+          retention-days: 7

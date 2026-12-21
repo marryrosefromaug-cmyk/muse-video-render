@@ -27,13 +27,13 @@ const FRAMES=Math.round(CFG.duration*CFG.fps);
 const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
 const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
 // word cues (line, word-index) — effects ONLY on these beats
-const T={ mic:WT(2,1), drone:WT(3,2), catch:WT(4,1), chip:WT(5,2), mirror:WT(6,4),
-  flipped:WT(7,3), speaker:WT(8,1), together:WT(9,3), cancel:WT(10,8),
-  flat:WT(11,5), vanish:WT(12,6), sudden:WT(13,2), slips:WT(13,9), erased:WT(15,1) };
+const T={ mic:WT(2,1), drone:WT(3,2), catch:WT(4,1), chip:WT(5,2), mirror:WT(6,5),
+  flipped:WT(7,3), speaker:WT(8,1), together:WT(9,4), cancel:WT(10,8),
+  flat:WT(11,6), vanish:WT(12,8), sudden:WT(13,2), slips:WT(13,10), erased:WT(15,1) };
 
 const glc=document.getElementById('gl');
 const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
-renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.20;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
 const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x1c2a3c,10,22);
@@ -58,8 +58,8 @@ const leatherT=new THREE.CanvasTexture(leatherC);
 leatherT.wrapS=leatherT.wrapT=THREE.RepeatWrapping; leatherT.repeat.set(6,2);
 leatherT.colorSpace=THREE.SRGBColorSpace;
 const M={
-  shell:new THREE.MeshPhysicalMaterial({color:0x272e38,roughness:0.32,metalness:0.35,clearcoat:0.85,clearcoatRoughness:0.28,transparent:true}),
-  shellL:new THREE.MeshPhysicalMaterial({color:0x272e38,roughness:0.32,metalness:0.35,clearcoat:0.85,clearcoatRoughness:0.28}),
+  shell:new THREE.MeshPhysicalMaterial({color:0x232b36,roughness:0.30,metalness:0.30,clearcoat:1,clearcoatRoughness:0.18,transparent:true}),
+  shellL:new THREE.MeshPhysicalMaterial({color:0x232b36,roughness:0.30,metalness:0.30,clearcoat:1,clearcoatRoughness:0.18}),
   cushion:new THREE.MeshStandardMaterial({map:leatherT,color:0xbfc6cf,roughness:0.88,metalness:0,bumpMap:leatherT,bumpScale:0.6}),
   band:new THREE.MeshStandardMaterial({color:0x1b1f26,roughness:0.55,metalness:0.2}),
   metal:new THREE.MeshStandardMaterial({color:0xb9c2cc,roughness:0.3,metalness:0.9}),
@@ -67,7 +67,7 @@ const M={
   chip:new THREE.MeshStandardMaterial({color:0x0e5a3c,roughness:0.45,metalness:0.2,emissive:0x063d28,emissiveIntensity:0.55}),
   chipTop:new THREE.MeshStandardMaterial({color:0x11151a,roughness:0.4,metalness:0.4}),
   gold:new THREE.MeshStandardMaterial({color:0xd9a441,roughness:0.32,metalness:0.95}),
-  cone:new THREE.MeshStandardMaterial({color:0x39424e,roughness:0.6,metalness:0.35,side:THREE.DoubleSide}),
+  cone:new THREE.MeshPhysicalMaterial({color:0x46536a,roughness:0.42,metalness:0.3,clearcoat:0.6,side:THREE.DoubleSide}),
   drum:new THREE.MeshStandardMaterial({color:0xe8b48f,roughness:0.75,metalness:0,transparent:true,opacity:0.96,side:THREE.DoubleSide}),
   mic:new THREE.MeshStandardMaterial({color:0xff8c3a,roughness:0.4,metalness:0.3,emissive:0x7a3400,emissiveIntensity:0.9}),
   desk:new THREE.MeshStandardMaterial({color:0x2a2119,roughness:0.85,metalness:0}),
@@ -91,7 +91,7 @@ const M={
   const woodT=new THREE.CanvasTexture(woodC); woodT.wrapS=woodT.wrapT=THREE.RepeatWrapping; woodT.repeat.set(3,1);
   woodT.colorSpace=THREE.SRGBColorSpace;
   const desk=new THREE.Mesh(new THREE.BoxGeometry(16,0.18,7),
-    new THREE.MeshStandardMaterial({map:woodT,roughness:0.75,metalness:0}));
+    new THREE.MeshPhysicalMaterial({map:woodT,roughness:0.42,metalness:0.05,clearcoat:0.55,clearcoatRoughness:0.35}));
   desk.position.set(0,-1.98,0.6); desk.receiveShadow=true; scene.add(desk);
   // wall panels (depth, diagram-clean)
   const panelM=new THREE.MeshStandardMaterial({color:0x2c405a,roughness:0.95});
@@ -169,14 +169,15 @@ const blobC=document.createElement('canvas'); blobC.width=blobC.height=128;
 const blob=new THREE.Mesh(new THREE.PlaneGeometry(3.4,1.5),
   new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(blobC),transparent:true,depthWrite:false}));
 blob.rotation.x=-Math.PI/2; blob.position.set(0,-1.885,-0.1); scene.add(blob);
-scene.add(new THREE.HemisphereLight(0xd8ecf8,0x2a1e12,1.25));
-const sun=new THREE.DirectionalLight(0xfff1dd,3.1); sun.position.set(-3.5,4.5,4);
+scene.add(new THREE.HemisphereLight(0xd8ecf8,0x2a1e12,1.4));
+const sun=new THREE.DirectionalLight(0xfff1dd,3.5); sun.position.set(-3.5,4.5,4);
 sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-3;sun.shadow.camera.right=3;sun.shadow.camera.top=3;sun.shadow.camera.bottom=-3;
 scene.add(sun);
-const rim=new THREE.DirectionalLight(0x7fd8f2,1.1); rim.position.set(4,1.5,-2); scene.add(rim);
+const rim=new THREE.DirectionalLight(0x7fd8f2,1.6); rim.position.set(4,1.5,-2); scene.add(rim);
 const warm=new THREE.PointLight(0xff9a4d,0,9); warm.position.set(-2.6,0.4,1.6); scene.add(warm);
 const cool=new THREE.PointLight(0x35d5f2,0,9); cool.position.set(1.2,-0.4,2.2); scene.add(cool);
+const focusLight=new THREE.PointLight(0xffffff,0,7); scene.add(focusLight);
 
 // ---------- headphones ----------
 const hp=new THREE.Group(); scene.add(hp); hp.position.y=0.15;
@@ -265,16 +266,27 @@ const micG=new THREE.Group(), chipG=new THREE.Group(), spkG=new THREE.Group(), d
     const pin2=pin.clone(); pin2.position.y=-0.30; chipG.add(pin2); }
   for(let i=0;i<10;i++){ const tr=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.016,0.012),M.gold);
     tr.position.set(0,-0.20+i*0.045,0.032); tr.material=M.gold; chipG.add(tr); }
+  for(let i=0;i<26;i++){ const via=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.014,0.014,10),M.gold);
+    via.rotation.x=Math.PI/2; via.position.set(-0.31+((i*37)%62)/100,-0.21+((i*53)%42)/100,0.033); chipG.add(via); }
+  for(let i=0;i<6;i++){ const pad2=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.05,0.016),
+      new THREE.MeshStandardMaterial({color:0xc8ccd2,roughness:0.35,metalness:0.85}));
+    pad2.position.set(-0.26+i*0.105,0.215,0.032); chipG.add(pad2); }
+  const dieRing=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.012,8,40),M.accent);
+  dieRing.position.z=0.09; chipG.add(dieRing);
   window.__pulses=[];
   for(let i=0;i<5;i++){ const pu=new THREE.Mesh(new THREE.SphereGeometry(0.020,10,8),
       new THREE.MeshBasicMaterial({color:0x7df2ff}));
     pu.position.z=0.045; chipG.add(pu); window.__pulses.push(pu); }
   const cone=new THREE.Mesh(new THREE.ConeGeometry(0.33,0.26,48,1,true),M.cone);
   cone.rotation.x=-Math.PI/2; spkG.add(cone); window.__cone=cone;
-  const dust=new THREE.Mesh(new THREE.SphereGeometry(0.09,28,18),M.accent);
+  const dust=new THREE.Mesh(new THREE.SphereGeometry(0.09,28,18),
+    new THREE.MeshPhysicalMaterial({color:0x2dd4ee,roughness:0.18,metalness:0.25,clearcoat:1,emissive:0x0a4a56,emissiveIntensity:0.9}));
   dust.scale.z=0.55; dust.position.z=0.10; spkG.add(dust); window.__dust=dust;
   const surround=new THREE.Mesh(new THREE.TorusGeometry(0.33,0.04,12,56),M.cushion);
   surround.position.z=0.13; spkG.add(surround);
+  const coil=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.028,10,40),
+      new THREE.MeshStandardMaterial({color:0xb87333,roughness:0.35,metalness:0.95}));
+  coil.position.z=-0.06; spkG.add(coil);
   const magnet=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.13,32),M.metal);
   magnet.rotation.x=Math.PI/2; magnet.position.z=-0.18; spkG.add(magnet);
   const basket=new THREE.Mesh(new THREE.TorusGeometry(0.35,0.025,10,56),M.metal);
@@ -283,8 +295,8 @@ const micG=new THREE.Group(), chipG=new THREE.Group(), spkG=new THREE.Group(), d
     const a=i/4*Math.PI*2+0.4; arm.position.set(Math.cos(a)*0.20,Math.sin(a)*0.20,-0.02);
     arm.rotation.z=a+Math.PI/2; spkG.add(arm); }
   // ear canal: flesh tube (outer wall + inner wall + entrance rim)
-  const flesh=new THREE.MeshStandardMaterial({color:0xbd855c,roughness:0.8,metalness:0});
-  const fleshIn=new THREE.MeshStandardMaterial({color:0xb57a52,roughness:0.9,metalness:0,side:THREE.BackSide});
+  const flesh=new THREE.MeshStandardMaterial({color:0xa06a42,roughness:0.78,metalness:0,emissive:0x3d1e0c,emissiveIntensity:0.16});
+  const fleshIn=new THREE.MeshStandardMaterial({color:0xbb7f56,roughness:0.88,metalness:0,side:THREE.BackSide,emissive:0x381b0a,emissiveIntensity:0.18});
   const canalOut=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.38,0.62,48,1,true),flesh);
   canalOut.rotation.x=Math.PI/2; canalOut.position.z=0.31; drumG.add(canalOut);
   const canalIn=new THREE.Mesh(new THREE.CylinderGeometry(0.395,0.345,0.62,48,1,true),fleshIn);
@@ -338,47 +350,94 @@ function makeWave(color,width=0.045){
         p[i*6+3]=x; p[i*6+4]=y+this.width/2; p[i*6+5]=z; }
       geo.attributes.position.needsUpdate=true; }};
 }
-const wNoise=makeWave(0xff6200,0.038), wAnti=makeWave(0x12c8ee,0.038),
-      wSum=makeWave(0xffffff,0.030), wVoice=makeWave(0xffc93a,0.034);
-const wNoiseG=makeWave(0xff6200,0.11), wAntiG=makeWave(0x12c8ee,0.11);
+const wNoise=makeWave(0xff6200,0.052), wAnti=makeWave(0x12c8ee,0.052),
+      wSum=makeWave(0xffffff,0.040), wVoice=makeWave(0xffc93a,0.046);
+const wNoiseG=makeWave(0xff6200,0.16), wAntiG=makeWave(0x12c8ee,0.16);
 function makeParticles(color,n=70){ const pos=new Float32Array(n*3);
   const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  const mat=new THREE.PointsMaterial({color,size:0.035,transparent:true,opacity:0,depthWrite:false});
+  const mat=new THREE.PointsMaterial({color,size:0.048,transparent:true,opacity:0,depthWrite:false});
   const pts=new THREE.Points(geo,mat); pts.frustumCulled=false; scene.add(pts);
   return {mat,n,set(fn){ const p=geo.attributes.position.array;
     for(let i=0;i<n;i++){ const [x,y,z]=fn(i/n,i); p[i*3]=x;p[i*3+1]=y;p[i*3+2]=z; }
     geo.attributes.position.needsUpdate=true; }}; }
 const pNoise=makeParticles(0xffa050), pAnti=makeParticles(0x7de8ff);
-// ---------- camera journey (continuous, word-anchored keys) ----------
-const KEYS=[
- {t:0,            p:V3(0.30,0.35,7.7), l:V3(0,0.05,0),    f:44},
- {t:LS(1),        p:V3(0.95,0.15,6.3), l:V3(0.55,-0.05,0),f:42},
- {t:LS(2),        p:V3(1.20,0.05,5.3), l:V3(0.95,-0.02,0),f:42},
- {t:LS(4),        p:V3(0.65,0.05,5.7), l:V3(0.45,-0.08,0),f:42},
- {t:LS(5),        p:V3(0.05,0.0,6.1),  l:V3(0.05,-0.05,0),f:42},
- {t:LS(7),        p:V3(0.0,0.05,6.2),  l:V3(0.0,0.0,0),   f:42},
- {t:LS(9),        p:V3(0.15,0.1,6.0),  l:V3(0.15,0.0,0),  f:42},
- {t:T.cancel,     p:V3(0.25,0.15,5.8), l:V3(0.25,0.05,0), f:42},
- {t:LS(11),       p:V3(0.5,0.2,5.7),   l:V3(0.45,0.1,0),  f:42},
- {t:LS(12),       p:V3(0.3,0.3,6.9),   l:V3(0.1,0.05,0),  f:42},
- {t:LS(13),       p:V3(0.3,0.32,7.3),  l:V3(0.02,0.05,0), f:44},
- {t:LS(14),       p:V3(0.28,0.34,7.5), l:V3(0,0.08,0),    f:44},
- {t:CFG.duration, p:V3(0.25,0.36,7.7), l:V3(0,0.1,0),     f:44},
+const cancelRing=new THREE.Mesh(new THREE.RingGeometry(0.46,0.52,64),
+  new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+cancelRing.position.set(0.25,0.08,0.85); scene.add(cancelRing);
+const motes=(()=>{ const n=90,pos=new Float32Array(n*3),base=[];
+  for(let i=0;i<n;i++){ base.push([-3.4+((i*173)%420)/100,-1.6+((i*271)%460)/100,-3.5+((i*53)%300)/100]); }
+  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const pts=new THREE.Points(geo,new THREE.PointsMaterial({color:0xd8ecf8,size:0.022,transparent:true,opacity:0.5,depthWrite:false}));
+  pts.frustumCulled=false; scene.add(pts); return {geo,base,n}; })();
+// ---------- camera: FAST word-cued focus (v4) ----------
+// Every named object/concept = a cue at its exact narration word start.
+// Camera punches to it in 0.35-0.6s (ease-out + slight overshoot), holds
+// with micro-drift + slow push-in, then snaps to the next named thing.
+// One continuous move chain, zero cuts.
+const POSE={
+  HP:    {p:V3(0.25,0.30,6.9),  l:V3(0,-0.08,0),     f:44},
+  HP2:   {p:V3(-0.55,0.45,6.4), l:V3(0,-0.08,0),     f:44},
+  CUP:   {p:V3(1.30,0.28,4.7),  l:V3(0.96,-0.10,0),  f:42},
+  MIC:   {dyn:()=>micG.position,  off:V3(0.20,0.24,3.3), f:42},
+  CHIP:  {dyn:()=>chipG.position, off:V3(0.24,0.36,3.5), f:42},
+  SPK:   {dyn:()=>spkG.position,  off:V3(0.22,0.38,3.5), f:42},
+  DRUM:  {dyn:()=>drumG.position, off:V3(-0.55,0.35,4.2), f:42},
+  WAVE:  {p:V3(0.10,0.30,5.3),  l:V3(0,0.08,0.55),   f:42},
+  WAVEL: {p:V3(-0.75,0.52,4.9), l:V3(-1.05,0.30,0.55),f:42},
+  WAVER: {p:V3(0.85,0.42,4.9),  l:V3(0.95,0.18,0.55),f:42},
+  PEAK:  {p:V3(-0.05,0.58,4.3), l:V3(-0.25,0.36,0.6),f:42},
+  VALLEY:{p:V3(0.50,-0.02,4.3), l:V3(0.35,-0.20,0.6),f:42},
+  ANTI:  {p:V3(0.05,0.12,4.9),  l:V3(-0.15,-0.12,0.6),f:42},
+  VOICE: {p:V3(0.75,0.66,5.0),  l:V3(0.55,0.42,0.75),f:42},
+  EAR:   {p:V3(1.35,0.22,4.4),  l:V3(0.96,-0.13,0),  f:42},
+};
+// cue = [line, wordIndex, pose, label]  (t = exact word start, voiceOffset incl.)
+const CUEDEF=[
+ [0,1,'HP','headphones'],[0,3,'WAVE','silence'],[0,7,'WAVEL','sound'],
+ [1,0,'CUP','watch/earcup approach'],[1,8,'CUP','earcup'],
+ [2,1,'MIC','microphones'],[2,8,'WAVEL','noise'],
+ [3,1,'WAVEL',"engine's drone"],[3,4,'WAVE',"fan's hum"],[3,8,'WAVER','rumble/plane'],
+ [4,1,'MIC','catch'],[4,3,'WAVE','sound'],[4,9,'EAR','ear'],
+ [5,0,'CHIP','inside'],[5,2,'CHIP','chip'],[5,5,'WAVE','wave'],
+ [5,6,'PEAK','peak'],[5,9,'VALLEY','valley'],
+ [6,5,'ANTI','mirror image'],[6,9,'WAVEL','noise'],
+ [7,1,'PEAK','peak flipped'],[7,6,'VALLEY','valley'],
+ [7,8,'VALLEY','valley becomes'],[7,11,'PEAK','peak'],
+ [8,1,'SPK','speaker'],[8,4,'ANTI','flipped sound'],[8,8,'EAR','ear'],
+ [9,2,'WAVE','both waves'],[9,4,'WAVE','arrive together'],
+ [10,0,'PEAK','Peak meets valley'],[10,3,'VALLEY','Valley meets peak'],
+ [10,8,'WAVE','cancel'],
+ [11,3,'DRUM','eardrum'],[11,6,'WAVE','flat line'],[11,8,'DRUM','Silence'],
+ [12,5,'WAVEL','low rumble'],[12,8,'WAVEL','vanish'],
+ [13,3,'VOICE','sudden voice'],[13,10,'CUP','slips through'],
+ [14,1,'HP','headphones'],[14,5,'WAVER','noise'],
+ [15,1,'HP2','erased'],[15,5,'HP','more sound'],[15,6,'HP','Silence, made of sound'],
 ];
-const FOCUS=[
- {t:T.mic,    l:V3(0.84,0.30,0.4),  k:0.45}, {t:T.chip,   l:V3(-0.28,-0.82,0.3),k:0.40},
- {t:T.mirror, l:V3(0.1,-0.3,0.4),   k:0.30}, {t:T.speaker,l:V3(0.72,-0.88,0.3), k:0.42},
- {t:T.cancel, l:V3(0.25,0.08,0.4),  k:0.38}, {t:T.flat,   l:V3(1.02,0.62,0.3),  k:0.40},
- {t:T.slips,  l:V3(0.95,0.1,0.3),   k:0.30}];
+const CUES=CUEDEF.map(([li,k,pose,name])=>({t:WT(li,k),pose,name}));
+window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
+const easeOutBack=u=>{const c=1.35;return 1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);};
+function poseOf(name){ const q=POSE[name];
+  if(q.dyn){ const l=q.dyn().clone(); return {p:l.clone().add(q.off),l,f:q.f}; }
+  return q; }
 function camAt(t){
-  let i=0; while(i<KEYS.length-2 && t>KEYS[i+1].t) i++;
-  const a=KEYS[i], b=KEYS[i+1], u=sstep(a.t,b.t,t);
-  const p=a.p.clone().lerp(b.p,u), l=a.l.clone().lerp(b.l,u);
-  p.x+=Math.sin(t*0.45)*0.045; p.y+=Math.sin(t*0.6+1.3)*0.032;
-  p.z+=Math.sin(t*0.30+0.7)*0.07;
-  for(const f of FOCUS){ const w=sstep(f.t-0.25,f.t+0.55,t)*(1-sstep(f.t+1.6,f.t+2.6,t));
-    if(w>0){ l.lerp(f.l,w*f.k); p.z-=w*0.28; } }
-  return {p,l,f:lerp(a.f,b.f,u)};
+  // find active cue (last cue whose word has started)
+  let i=-1; for(let j=0;j<CUES.length;j++) if(t>=CUES[j].t) i=j;
+  const cur=i>=0?poseOf(CUES[i].pose):POSE.HP;
+  const prev=i>0?poseOf(CUES[i-1].pose):POSE.HP;
+  const t0=i>=0?CUES[i].t:0;
+  const nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
+  const dur=Math.max(0.35,Math.min(0.6,(nextT-t0)*0.45));
+  const u=clamp01((t-t0)/dur), e=easeOutBack(u);
+  const p=prev.p.clone().lerp(cur.p,e), l=prev.l.clone().lerp(cur.l,e);
+  let f=lerp(prev.f,cur.f,clamp01(e));
+  f+=Math.sin(u*Math.PI)*2.6;               // fov punch during the snap
+  const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
+  p.z-=hold*0.16;                            // slow push-in while holding
+  p.x+=Math.sin(t*0.9)*0.028; p.y+=Math.sin(t*1.15+1.3)*0.020; // micro-drift
+  l.x+=Math.sin(t*0.7+0.5)*0.015;
+  // arrival pulse for focus light
+  const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
+  return {p,l,f,pulse,target:cur.l};
 }
 // ---------- labels (pill + leader line, overlay) ----------
 const LABELS=[
@@ -387,7 +446,7 @@ const LABELS=[
  {txt:'CHIP', t0:T.chip, t1:LE(6), at:()=>chipG.position, dx:-0.16,dy:-0.12},
  {txt:'MIRROR WAVE', t0:T.mirror, t1:LE(8), at:()=>V3(-0.55,-0.42,0.7), dx:0,dy:-0.11},
  {txt:'SPEAKER', t0:T.speaker, t1:LE(9), at:()=>spkG.position, dx:0.05,dy:0.18},
- {txt:'PEAK + VALLEY = 0', t0:T.cancel, t1:LE(11)+0.4, at:()=>V3(0.25,0.08,0.7), dx:0,dy:-0.17,big:true},
+ {txt:'PEAK + VALLEY = 0', t0:T.cancel, t1:LE(11)+0.4, at:()=>V3(0.25,0.08,0.7), dx:-0.20,dy:-0.17,big:true},
  {txt:'EARDRUM', t0:T.flat, t1:LE(12), at:()=>drumG.position, dx:0.02,dy:-0.11},
  {txt:'VOICE SLIPS THROUGH', t0:T.slips, t1:LE(13)+0.3, at:()=>V3(0.95,-0.05,0.6), dx:0.05,dy:-0.14},
 ];
@@ -395,11 +454,22 @@ function project(v){ const p=v.clone().project(camera);
   return [(p.x*0.5+0.5)*W, (-p.y*0.5+0.5)*H]; }
 // ---------- update ----------
 function update(t){
+  // components first: camera dyn poses track their live positions
+  for(const cp of COMP){
+    const back=sstep((cp.backT??LS(12)+0.3),(cp.backT??LS(12)+0.3)+1.3,t);
+    const u=sstep(cp.t0,cp.t0+0.55,t)*(1-back); // explode fast: camera punches in 0.4s
+    cp.g.position.copy(cp.home).lerp(cp.out,u);
+    cp.g.visible=u>0.02||t>cp.t0-0.01;
+    const sc=0.55+0.45*u; cp.g.scale.setScalar(sc);
+    cp.g.rotation.y=(cp.g===drumG?0.38:0)+Math.sin(t*0.7+cp.out.x)*0.14*u;
+  }
   const c=camAt(t); camera.position.copy(c.p); camera.lookAt(c.l);
+  focusLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.0);
+  focusLight.intensity=c.pulse*26;
   camera.fov=c.f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
   hp.rotation.y=Math.sin(t*0.22)*0.05;
   if(window.__plant) window.__plant.rotation.z=Math.sin(t*0.9)*0.045;
-  sun.intensity=3.1+Math.sin(t*0.35)*0.35+sstep(T.cancel,LE(12),t)*0.5;
+  sun.intensity=3.5+Math.sin(t*0.35)*0.35+sstep(T.cancel,LE(12),t)*0.5;
   hp.position.y=0.15+Math.sin(t*0.8)*0.015; hp.position.x=0; hp.scale.setScalar(0.94);
   // shell ghosts as camera goes inside (from "inside" line 5), returns for payoff
   const ghost=sstep(LS(5)-0.6,LS(5)+1.2,t)*(1-sstep(LS(12),LS(13),t));
@@ -407,14 +477,6 @@ function update(t){
   cupR.cush.material.opacity=1-ghost*0.75; cupR.meshD.material.opacity=1-ghost*0.85;
   // components explode on their beats, return for payoff
   
-  for(const cp of COMP){
-    const back=sstep((cp.backT??LS(12)+0.3),(cp.backT??LS(12)+0.3)+1.3,t);
-    const u=sstep(cp.t0,cp.t0+1.4,t)*(1-back);
-    cp.g.position.copy(cp.home).lerp(cp.out,u);
-    cp.g.visible=u>0.02||t>cp.t0-0.01;
-    const sc=0.5+0.38*u; cp.g.scale.setScalar(sc);
-    cp.g.rotation.y=(cp.g===drumG?-0.55:0)+Math.sin(t*0.7+cp.out.x)*0.14*u;
-  }
   drumG.visible=t>T.flat-3.4;
   // waves
   const insideU=sstep(LS(4),LS(5)+0.8,t)*(1-sstep(LS(12),LS(13),t));
@@ -434,9 +496,9 @@ function update(t){
   const nFn=u=>[lerp(x0,x1,u), waveY+Math.sin(u*freq*Math.PI*2-phase)*noiseAmp*env(u), waveZ];
   const aFn=u=>[lerp(x0,x1,u), waveY-Math.sin(u*freq*Math.PI*2-phase)*antiAmp*env(u), waveZ+0.03];
   wNoise.mat.opacity=0.95*noiseOn*(1-rumbleDie*0.92)*(1-sstep(LS(14),LS(15),t));
-  wNoise.set(nFn); wNoiseG.set(nFn); wNoiseG.mat.opacity=wNoise.mat.opacity*0.16;
+  wNoise.set(nFn); wNoiseG.set(nFn); wNoiseG.mat.opacity=wNoise.mat.opacity*0.24;
   wAnti.mat.opacity=0.95*antiBuild*(1-sstep(LS(12),LS(13),t));
-  wAnti.set(aFn); wAntiG.set(aFn); wAntiG.mat.opacity=wAnti.mat.opacity*0.16;
+  wAnti.set(aFn); wAntiG.set(aFn); wAntiG.mat.opacity=wAnti.mat.opacity*0.24;
   pNoise.mat.opacity=wNoise.mat.opacity*0.85;
   pNoise.set((u,i)=>{ const [x,y,z]=nFn((u+t*0.055)%1);
     return [x,y+Math.sin(i*12.9+t*3)*0.05,z+0.02]; });
@@ -460,10 +522,19 @@ function update(t){
     const y=0.42+(Math.sin(u*40-phase*1.7)*0.15+Math.sin(u*17-phase)*0.12)*on*env(u);
     return [x,y,0.9]; });
   warm.intensity=14*noiseOn*(1-cancelU);
-  cool.intensity=16*antiBuild*(1-sstep(LS(12),LS(13),t));
+  cool.intensity=10*antiBuild*(1-sstep(LS(12),LS(13),t));
   // eardrum trembles only when sound actually reaches it (voice / pre-cancel)
   const trem=(voiceOn*0.02)+(1-cancelU)*insideU*0.006;
   drumG.position.x+=Math.sin(t*46)*trem;
+  const ringU=clamp01((t-T.cancel)/1.15);
+  cancelRing.scale.setScalar(0.4+ringU*1.9);
+  cancelRing.material.opacity=(t>T.cancel&&ringU<1)?0.45*(1-ringU):0;
+  { const mp=motes.geo.attributes.position.array;
+    for(let i=0;i<motes.n;i++){ const b=motes.base[i];
+      mp[i*3]=b[0]+Math.sin(t*0.24+i*1.7)*0.16;
+      mp[i*3+1]=b[1]+Math.sin(t*0.17+i*2.3)*0.13;
+      mp[i*3+2]=b[2]; }
+    motes.geo.attributes.position.needsUpdate=true; }
   const micBeat=sstep(T.mic,T.mic+0.4,t)*(1-sstep(LE(3)-0.3,LE(3)+0.4,t));
   for(const gm of window.__micGlow) gm.emissiveIntensity=0.12+micBeat*(1.9+Math.sin(t*9)*0.5);
   const vib=Math.sin(t*52)*trem*1.6;
@@ -534,7 +605,13 @@ function drawOverlay(t){
 function drawFrame(t){
   update(t);
   renderer.setRenderTarget(null); renderer.render(scene,camera);
-  octx.globalAlpha=1; octx.drawImage(glc,0,0,W,H);
+  octx.globalAlpha=1;
+  try{ octx.filter='saturate(1.18) contrast(1.07)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(4,8,16,0.42)');
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
   // gentle fade in/out (continuous, not a cut)
   const fade=(1-sstep(0,0.35,t))+sstep(CFG.duration-0.55,CFG.duration,t);
   if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}

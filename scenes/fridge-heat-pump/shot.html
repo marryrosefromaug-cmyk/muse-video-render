@@ -11,7 +11,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-/* One continuous scene, zero hard cuts: kitchen + stainless fridge, doors ghost,
+/* V4: food realism, door-bin declutter, window depth, hook flash, money-shot
+   shake, loop-friendly end. One continuous scene, zero hard cuts: kitchen + stainless fridge, doors ghost,
    hidden refrigerant loop revealed (compressor -> condenser -> capillary ->
    evaporator), camera punches to each named part on its exact narration word.
    Heat = red/orange, cold = cyan/blue. Only number anywhere: FDA 40°F. */
@@ -39,13 +40,13 @@ const T={ fridge:WT(0,1), cold:WT(0,4), steals:WT(0,6), throws:WT(0,12),
 
 const glc=document.getElementById('gl');
 const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
-renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0;
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=0.97;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x2a2118,16,34);
 { const pm=new THREE.PMREMGenerator(renderer);
   scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
-  scene.environmentIntensity=0.38; }
+  scene.environmentIntensity=0.33; }
 const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,60);
 const out=document.getElementById('out'), octx=out.getContext('2d');
 let W=720,H=1280;
@@ -123,27 +124,40 @@ const frostT=canvasTex(256,256,(g,w,h)=>{ g.clearRect(0,0,w,h);
   for(let i=0;i<42;i++){ const x=(i*197)%w,y=(i*149)%h;
     for(let k=0;k<6;k++) branch(x,y,k*Math.PI/3+(i%7)*0.2,15+(i%9),3); } });
 const greenT=canvasTex(384,576,(g,w,h)=>{ const gr=g.createLinearGradient(0,0,0,h);
-  gr.addColorStop(0,'#bcdcf0'); gr.addColorStop(0.34,'#e6f0da'); gr.addColorStop(0.55,'#a8c48e'); gr.addColorStop(1,'#5d8a52');
+  gr.addColorStop(0,'#6fa8dc'); gr.addColorStop(0.26,'#a8cfe8');
+  gr.addColorStop(0.42,'#e8e4c4'); gr.addColorStop(0.52,'#b8cc96');
+  gr.addColorStop(0.72,'#7aa464'); gr.addColorStop(1,'#4a7a44');
   g.fillStyle=gr; g.fillRect(0,0,w,h);
-  for(let i=0;i<46;i++){ const x=(i*173)%w,y=(i*97)%(h*0.3),r=14+((i*29)%34); // sky bokeh
-    g.fillStyle=`rgba(255,252,238,${0.10+((i*7)%14)/100})`; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
-  for(let layer=0;layer<4;layer++){ const yBase=h*(0.40+layer*0.15), sc=0.7+layer*0.35;
-    for(let i=0;i<70;i++){ const x=((i*173+layer*61)%(w+80))-40, y=yBase+((i*271)%90)*sc-30;
-      const r=(15+((i*29)%30))*sc;
-      g.fillStyle=`rgba(${52+layer*10+(i*23)%30},${104+layer*8+(i*31)%38},${58+(i*17)%26},${0.5+layer*0.12})`;
+  const sunG=g.createRadialGradient(w*0.72,h*0.15,4,w*0.72,h*0.15,120);
+  sunG.addColorStop(0,'rgba(255,246,214,0.98)'); sunG.addColorStop(0.25,'rgba(255,240,196,0.55)');
+  sunG.addColorStop(1,'rgba(255,240,196,0)'); g.fillStyle=sunG; g.fillRect(0,0,w,h);
+  for(let i=0;i<26;i++){ const x=(i*173)%w,y=(i*97)%(h*0.26),r=16+((i*29)%38); // soft clouds
+    g.fillStyle=`rgba(255,252,244,${0.10+((i*7)%12)/100})`;
+    g.beginPath(); g.ellipse(x,y,r*1.7,r*0.55,0,0,7); g.fill(); }
+  const blur=(px,fn)=>{ try{ g.filter=`blur(${px}px)`; }catch(e){} fn();
+    try{ g.filter='none'; }catch(e){} };
+  blur(7,()=>{ g.fillStyle='rgba(96,128,110,0.75)';           // distant hill + tree line
+    g.beginPath(); g.moveTo(-20,h*0.52);
+    for(let x=-20;x<=w+20;x+=24) g.lineTo(x,h*0.52-Math.sin(x*0.021)*16-((x*37)%13));
+    g.lineTo(w+20,h*0.62); g.lineTo(-20,h*0.62); g.fill(); });
+  for(let layer=0;layer<4;layer++){ const yBase=h*(0.50+layer*0.13), sc=0.65+layer*0.42;
+    blur(6-layer*1.6,()=>{ for(let i=0;i<64;i++){
+      const x=((i*173+layer*61)%(w+90))-45, y=yBase+((i*271)%80)*sc-24;
+      const r=(14+((i*29)%30))*sc;
+      g.fillStyle=`rgba(${40+layer*8+(i*23)%26},${92+layer*6+(i*31)%34},${50+(i*17)%22},${0.62+layer*0.11})`;
       g.beginPath(); g.arc(x,y,r,0,7); g.fill();
-      g.fillStyle=`rgba(226,244,190,${0.10+((i*11)%12)/100})`;
-      g.beginPath(); g.arc(x-r*0.3,y-r*0.35,r*0.45,0,7); g.fill(); } }
-  g.fillStyle='rgba(255,244,205,0.95)'; g.beginPath(); g.arc(w*0.72,h*0.16,34,0,7); g.fill();
-  g.fillStyle='rgba(255,250,225,0.35)'; g.beginPath(); g.arc(w*0.72,h*0.16,58,0,7); g.fill(); });
-
+      g.fillStyle=`rgba(232,246,196,${0.08+((i*11)%10)/100})`;
+      g.beginPath(); g.arc(x-r*0.32,y-r*0.38,r*0.42,0,7); g.fill(); } }); }
+  blur(2,()=>{ for(let i=0;i<9;i++){ const x=20+((i*149)%(w-40)), y=h*0.78+((i*83)%90); // near trunks
+      g.fillStyle='rgba(74,56,38,0.8)'; g.fillRect(x,y,5+(i%3)*2,h-y); } });
+  g.fillStyle='rgba(255,244,205,0.95)'; g.beginPath(); g.arc(w*0.72,h*0.15,30,0,7); g.fill(); });
 // ---------- materials ----------
 const M={
   steel:new THREE.MeshPhysicalMaterial({map:steelT,bumpMap:noiseBump,bumpScale:0.6,color:0xd6dce2,roughness:0.34,metalness:0.88,clearcoat:0.55,clearcoatRoughness:0.28,envMapIntensity:1.15}),
   steelDark:new THREE.MeshStandardMaterial({color:0x6d767f,roughness:0.45,metalness:0.85}),
   door:new THREE.MeshPhysicalMaterial({map:steelT,bumpMap:noiseBump,bumpScale:0.5,color:0xdde3ea,roughness:0.27,metalness:0.88,clearcoat:0.75,clearcoatRoughness:0.2,transparent:true,envMapIntensity:1.25}),
-  liner:new THREE.MeshStandardMaterial({color:0xdde6ec,roughness:0.5,metalness:0.05,envMapIntensity:0.35}),
-  linerBack:new THREE.MeshStandardMaterial({color:0xdfe9ef,roughness:0.62,metalness:0.05,emissive:0x14303f,emissiveIntensity:0.14}),
+  liner:new THREE.MeshStandardMaterial({color:0xc7d4dd,roughness:0.5,metalness:0.05,envMapIntensity:0.35}),
+  linerBack:new THREE.MeshStandardMaterial({color:0xbfd0da,roughness:0.62,metalness:0.05,emissive:0x102834,emissiveIntensity:0.10}),
   glass:new THREE.MeshPhysicalMaterial({color:0xd8f0f8,roughness:0.06,metalness:0,transparent:true,opacity:0.34,clearcoat:1,clearcoatRoughness:0.06,envMapIntensity:1.6,ior:1.45}),
   crisper:new THREE.MeshPhysicalMaterial({color:0xd8ecf4,roughness:0.25,metalness:0,transparent:true,opacity:0.45,clearcoat:0.6}),
   copper:new THREE.MeshStandardMaterial({color:0xc07a3e,roughness:0.26,metalness:1.0,emissive:0x3a1c05,emissiveIntensity:0.35,envMapIntensity:1.3}),
@@ -203,7 +217,7 @@ function sph(r,mat,x=0,y=0,z=0,parent=scene){ const s=new THREE.Mesh(new THREE.S
   // window right, daylight
   const win=new THREE.Group(); win.position.set(3.15,1.05,-4.45); scene.add(win);
   const pane=new THREE.Mesh(new THREE.PlaneGeometry(2.1,3.5),
-    new THREE.MeshBasicMaterial({map:greenT,fog:false})); win.add(pane); window.__winPane=pane;
+    new THREE.MeshBasicMaterial({map:greenT,fog:false,color:0xe9ede6})); win.add(pane); window.__winPane=pane;
   const frameM=std(0x5a4a38,0.6,0.2);
   const mkBar=(w,h,x,y)=>box(w,h,0.1,frameM,x,y,0.05,win);
   mkBar(2.3,0.14,0,1.82); mkBar(2.3,0.14,0,-1.82); mkBar(0.14,3.78,-1.12,0); mkBar(0.14,3.78,1.12,0);
@@ -234,7 +248,7 @@ function sph(r,mat,x=0,y=0,z=0,parent=scene){ const s=new THREE.Mesh(new THREE.S
   art.position.set(-2.95,2.5,-4.5); scene.add(art);
   box(1.05,1.3,0.06,std(0x5a4a38,0.6,0.2),-2.95,2.5,-4.56);
 }
-scene.add(new THREE.HemisphereLight(0xfff2dd,0x4a3826,0.82));
+scene.add(new THREE.HemisphereLight(0xfff2dd,0x4a3826,0.74));
 const sun=new THREE.DirectionalLight(0xffe8c8,3.2); sun.position.set(4.5,4.5,4.5);
 sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-4;sun.shadow.camera.right=4;sun.shadow.camera.top=4;sun.shadow.camera.bottom=-4;
@@ -279,12 +293,15 @@ for(const cx of[-0.48,0.48]){ const dr=rbox(0.90,0.72,1.15,0.05,M.crisper,cx,-1.
   for(let i=0;i<6;i++){ const gx=cx-0.28+(i%3)*0.28, gz=-0.2+Math.floor(i/3)*0.45;
     sph(0.105,std(cx<0?0x5da24e:0xe8862a,0.6),gx,-1.66,gz,fridge); } }
 // ---------- food (no text anywhere) ----------
-function jar(x,y,z,r,h,body,lid){ const g=new THREE.Group(); g.position.set(x,y,z); fridge.add(g);
-  cyl(r,r*0.94,h,std(body,0.35),0,h/2,0,g); cyl(r*1.02,r*1.02,0.05,std(lid,0.4,0.4),0,h+0.025,0,g); return g; }
-function bottle(x,y,z,r,h,body,cap){ const g=new THREE.Group(); g.position.set(x,y,z); fridge.add(g);
+const doorBinMats=[]; // V4: bin contents ghost WITH the doors, never float solid
+function regBin(g,parent){ if(parent!==fridge) g.traverse(o=>{ if(o.material){
+  o.material=o.material.clone(); o.material.transparent=true; doorBinMats.push(o.material); } }); }
+function jar(x,y,z,r,h,body,lid,parent=fridge){ const g=new THREE.Group(); g.position.set(x,y,z); parent.add(g);
+  cyl(r,r*0.94,h,std(body,0.35),0,h/2,0,g); cyl(r*1.02,r*1.02,0.05,std(lid,0.4,0.4),0,h+0.025,0,g); regBin(g,parent); return g; }
+function bottle(x,y,z,r,h,body,cap,parent=fridge){ const g=new THREE.Group(); g.position.set(x,y,z); parent.add(g);
   cyl(r,r,h*0.78,std(body,0.3),0,h*0.39,0,g);
   cyl(r*0.42,r*0.92,h*0.22,std(body,0.3),0,h*0.89,0,g);
-  cyl(r*0.45,r*0.45,0.06,std(cap,0.4),0,h+0.02,0,g); return g; }
+  cyl(r*0.45,r*0.45,0.06,std(cap,0.4),0,h+0.02,0,g); regBin(g,parent); return g; }
 function bowlFood(x,y,z,r,bowlC,items){ const g=new THREE.Group(); g.position.set(x,y,z); fridge.add(g);
   cyl(r,r*0.55,r*0.55,std(bowlC,0.4),0,r*0.27,0,g);
   items.forEach((c,i)=>{ const a=i/items.length*Math.PI*2;
@@ -346,13 +363,13 @@ function makeDoor(g,side){ // side -1 left, +1 right; door panel x centre side*0
   box(0.16,0.07,0.16,M.steelDark,side*1.02,2.42,0.72,g); // hinge cap
   // door bins (inner face) with small bottles/jars, no labels
   for(const by of[1.55,0.72,-0.12,-0.92]){
-    const bin=rbox(0.86,0.30,0.17,0.04,M.crisper,side*0.56,by,0.74,g); bin.castShadow=false;
-    box(0.86,0.045,0.19,M.liner,side*0.56,by-0.16,0.74,g);
-    for(let i=0;i<3;i++){ const bx=side*0.56-0.26+i*0.26;
-      const cols=[0xe8d44a,0xc23a2a,0x3a7a4a,0xe8862a,0xf4f6f8,0x9a4a7a];
+    const bin=rbox(0.80,0.26,0.15,0.04,M.crisper,side*0.56,by,0.70,g); bin.castShadow=false;
+    box(0.80,0.045,0.17,M.liner,side*0.56,by-0.14,0.70,g);
+    for(let i=0;i<3;i++){ const bx=side*0.56-0.24+i*0.24;
+      const cols=[0xd8a81e,0xa82e22,0x2e6a3e,0xd86a1e,0xe8ecec,0x7a3a62];
       const ci=Math.abs(Math.round(by*10)+i+(side>0?3:0))%6;
-      if((i+Math.round(by*10))%2===0) bottle(bx,by-0.13,0.74,0.075,0.34,cols[ci],0xd9a441);
-      else jar(bx,by-0.13,0.74,0.085,0.24,cols[ci],0x8a8f96); } }
+      if((i+Math.round(by*10))%2===0) bottle(bx,by-0.12,0.70,0.058,0.26,cols[ci],0xd9a441,g);
+      else jar(bx,by-0.12,0.70,0.066,0.185,cols[ci],0x8a8f96,g); } }
   return panel; }
 makeDoor(doorL,-1); makeDoor(doorR,1);
 // water dispenser recess on left door (ghost with door)
@@ -702,6 +719,123 @@ const V3O={};
 }
 
 
+// ---------- V4 food realism + condensation + bottle glass/liquid ----------
+const V4O={};
+{ const peelT=canvasTex(128,128,(g,w,h)=>{ g.fillStyle='#e07a1e'; g.fillRect(0,0,w,h);
+    for(let i=0;i<2600;i++){ g.fillStyle=`rgba(${150+(i*37)%80},${70+(i*29)%50},18,0.5)`;
+      g.beginPath(); g.arc((i*173)%w,(i*271)%h,1.6,0,7); g.fill(); }
+    for(let i=0;i<700;i++){ g.fillStyle='rgba(255,196,110,0.35)';
+      g.fillRect((i*197)%w,(i*149)%h,2,2); } });
+  const orangeM=new THREE.MeshPhysicalMaterial({map:peelT,bumpMap:peelT,bumpScale:1.4,
+    roughness:0.52,clearcoat:0.3,clearcoatRoughness:0.4,envMapIntensity:0.5});
+  const appleT=canvasTex(128,128,(g,w,h)=>{ const gr=g.createLinearGradient(0,0,0,h);
+      gr.addColorStop(0,'#c22e22'); gr.addColorStop(0.55,'#a81e18'); gr.addColorStop(1,'#7e140f');
+      g.fillStyle=gr; g.fillRect(0,0,w,h);
+      for(let i=0;i<900;i++){ g.fillStyle=`rgba(255,214,170,${0.08+((i*7)%14)/100})`;
+        g.fillRect((i*173)%w,(i*271)%h,2,3); } });
+  const appleM=new THREE.MeshPhysicalMaterial({map:appleT,roughness:0.28,clearcoat:0.85,
+    clearcoatRoughness:0.18,envMapIntensity:0.8});
+  const leafM2=std(0x35703f,0.8), stemM2=std(0x4a3520,0.9);
+  function apple(x,y,z){ const a=sph(0.105,appleM,x,y+0.10,z,fridge); a.scale.set(1,0.94,1);
+    cyl(0.010,0.014,0.07,stemM2,x,y+0.225,z,fridge);
+    const lf=sph(0.042,leafM2,x+0.045,y+0.24,z,fridge); lf.scale.set(1.5,0.32,0.8); lf.rotation.z=-0.45; }
+  apple(-0.30,1.32,0.44); apple(0.84,0.57,0.44);
+  function pepper(x,y,z,c){ const g=new THREE.Group(); g.position.set(x,y,z); fridge.add(g);
+    const m=new THREE.MeshPhysicalMaterial({color:c,roughness:0.24,clearcoat:0.9,
+      clearcoatRoughness:0.15,envMapIntensity:0.85});
+    for(let i=0;i<4;i++){ const a=i/4*Math.PI*2+0.4;
+      const lobe=sph(0.082,m,Math.cos(a)*0.052,0.105,Math.sin(a)*0.052,g);
+      lobe.scale.set(0.95,1.28,0.95); }
+    const core=sph(0.095,m,0,0.105,0,g); core.scale.set(1,1.22,1);
+    cyl(0.055,0.075,0.035,leafM2,0,0.225,0,g);
+    const st=cyl(0.016,0.022,0.09,std(0x2e6a34,0.8),0.012,0.28,0,g); st.rotation.z=-0.18; }
+  pepper(0.64,0.57,0.40,0xc22e22); pepper(-0.08,0.57,0.46,0xe8a81e);
+  pepper(-0.80,-0.18,0.46,0x2e8a3e);
+  function broccoli(x,y,z,s=1){ const g=new THREE.Group(); g.position.set(x,y,z);
+    g.scale.setScalar(s); fridge.add(g);
+    cyl(0.045,0.065,0.16,std(0x9ab86a,0.85),0,0.08,0,g);
+    const floretM=std(0x2e7038,0.95);
+    for(let i=0;i<15;i++){ const a=i*2.399, r=0.10*Math.sqrt(i/15);
+      sph(0.052-((i*13)%3)*0.008,floretM,Math.cos(a)*r,0.20+0.05*(1-r*6)+((i*29)%4)*0.012,
+        Math.sin(a)*r,g); }
+    sph(0.062,floretM,0,0.27,0,g); }
+  broccoli(0.70,-0.93,0.44,1.05); broccoli(-0.66,-1.80,0.42,0.9);
+  // carrots lying front-left, shelf -0.20 (ridged cones + green tops)
+  for(let i=0;i<3;i++){ const cg=new THREE.Group();
+    cg.position.set(-0.52+i*0.10,-0.145+(i===1?0.045:0),0.50-i*0.015);
+    cg.rotation.set(0.12,0.25-i*0.16,1.42); fridge.add(cg);
+    const body=new THREE.Mesh(new THREE.ConeGeometry(0.042,0.34,18),
+      new THREE.MeshPhysicalMaterial({color:0xe06a1a,roughness:0.55,bumpMap:noiseBump,bumpScale:1.2,clearcoat:0.25}));
+    body.rotation.x=Math.PI; body.castShadow=true; cg.add(body);
+    for(let k=0;k<4;k++){ const ring=new THREE.Mesh(new THREE.TorusGeometry(0.040-k*0.008,0.004,8,20),
+        std(0xc25414,0.7));
+      ring.position.y=0.10-k*0.07; ring.rotation.x=Math.PI/2; cg.add(ring); }
+    for(let k=0;k<4;k++){ const top=new THREE.Mesh(new THREE.ConeGeometry(0.012,0.13,7),leafM2);
+      top.position.set(Math.cos(k*1.7)*0.02,0.22,Math.sin(k*1.7)*0.02);
+      top.rotation.set(Math.sin(k*1.7)*0.5,0,Math.cos(k*1.7)*0.5); cg.add(top); } }
+  // grapes, top shelf right front
+  { const grapeM=new THREE.MeshPhysicalMaterial({color:0x5a2e72,roughness:0.22,
+      clearcoat:0.9,clearcoatRoughness:0.15,envMapIntensity:0.9});
+    const rows=[5,4,3,2,1];
+    rows.forEach((n,r)=>{ for(let i=0;i<n;i++){ const a=i/Math.max(1,n)*Math.PI*2+r;
+      sph(0.040,grapeM,0.80+Math.cos(a)*0.055*(n>1?1:0),1.36+r*0.062,
+        0.38+Math.sin(a)*0.055*(n>1?1:0),fridge); } });
+    cyl(0.009,0.013,0.09,stemM2,0.80,1.68,0.38,fridge); }
+  // strawberries in a small bowl, shelf 0.55 front-left
+  { cyl(0.17,0.10,0.09,std(0x8a4a62,0.45),-0.44,0.615,0.44,fridge);
+    const berryM=new THREE.MeshPhysicalMaterial({color:0xd8232e,roughness:0.3,
+      clearcoat:0.8,clearcoatRoughness:0.2,envMapIntensity:0.8});
+    for(let i=0;i<7;i++){ const a=i/7*Math.PI*2, bx=-0.44+Math.cos(a)*0.085,
+        bz=0.44+Math.sin(a)*0.085, by=i===6?0.76:0.70;
+      const b=new THREE.Mesh(new THREE.ConeGeometry(0.036,0.11,16),berryM);
+      b.position.set(i===6?-0.44:bx,by,i===6?0.44:bz); b.rotation.z=Math.PI-0.30;
+      b.castShadow=true; fridge.add(b);
+      sph(0.030,leafM2,b.position.x,by+0.045,b.position.z,fridge).scale.y=0.4; } }
+  // cucumber, shelf -0.95 front centre
+  { const cuc=new THREE.Mesh(new THREE.CapsuleGeometry(0.052,0.30,8,20),
+      new THREE.MeshPhysicalMaterial({color:0x2e6a34,roughness:0.32,bumpMap:noiseBump,
+        bumpScale:0.9,clearcoat:0.7,clearcoatRoughness:0.25,envMapIntensity:0.7}));
+    cuc.position.set(0.02,-0.885,0.50); cuc.rotation.set(0,0.3,Math.PI/2);
+    cuc.castShadow=true; fridge.add(cuc);
+    for(let i=0;i<3;i++){ const stripe=new THREE.Mesh(new THREE.CapsuleGeometry(0.012,0.30,4,8),
+        std(0x7ab86a,0.5));
+      stripe.position.set(0.02,-0.865,0.50+(i-1)*0.032); stripe.rotation.set(0,0.3,Math.PI/2);
+      fridge.add(stripe); } }
+  // peel-textured oranges: right crisper front row + counter bowl
+  for(let i=0;i<3;i++) sph(0.105,orangeM,0.20+i*0.28,-1.66,0.42,fridge);
+  for(const [x,y,z] of [[-2.45,-0.43,-1.03],[-2.15,-0.43,-1.03],[-2.30,-0.33,-1.03]])
+    sph(0.105,orangeM,x,y,z);
+  // bottle liquids + meniscus + highlight stripes (glass shells already in V3)
+  const redLiquid=cyl(0.080,0.080,0.30,new THREE.MeshPhysicalMaterial({color:0xb81e2a,
+    roughness:0.15,transparent:true,opacity:0.88,clearcoat:0.8}),-0.52,-0.78,0.25,fridge);
+  cyl(0.080,0.080,0.012,std(0xe85a62,0.2),-0.52,-0.625,0.25,fridge);      // meniscus
+  cyl(0.128,0.128,0.012,std(0xffffff,0.2),-0.72,1.015,0.05,fridge);       // milk surface
+  const hiM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.32,depthWrite:false});
+  for(const [x,y,z,h] of [[-0.80,0.88,0.175,0.42],[-0.85,-0.72,0.005,0.34],[-0.585,-0.72,0.33,0.32]]){
+    const hi=new THREE.Mesh(new THREE.PlaneGeometry(0.028,h),hiM);
+    hi.position.set(x,y,z); hi.rotation.y=0.5; fridge.add(hi); }
+  // condensation, much denser: back wall, bottles, shelf edges, crisper fronts
+  V4O.drops=new THREE.Group(); fridge.add(V4O.drops);
+  const dropM=new THREE.MeshPhysicalMaterial({color:0xd8f2ff,roughness:0.05,transparent:true,
+    opacity:0.8,clearcoat:1,envMapIntensity:1.9});
+  for(let i=0;i<170;i++){ const d=sph(0.008+((i*13)%12)*0.0016,dropM,
+      -0.88+((i*173)%176)/100,-1.65+((i*271)%370)/100,-0.605,V4O.drops);
+    d.scale.set(1,i%4===0?2.1:1.25,0.45); d.castShadow=false; }
+  for(const [bx,bz,br,y0,y1] of [[-0.72,0.05,0.14,0.62,1.12],[-0.78,-0.10,0.10,-0.88,-0.52],
+      [-0.52,0.25,0.09,-0.88,-0.56]]){
+    for(let i=0;i<22;i++){ const a=i*2.399;
+      const d=sph(0.009+((i*7)%6)*0.0015,dropM,bx+Math.cos(a)*(br+0.004),
+        y0+((i*37)%100)/100*(y1-y0),bz+Math.sin(a)*(br+0.004),V4O.drops);
+      d.scale.y=1.5; d.castShadow=false; } }
+  for(const y of shelfY) for(let i=0;i<14;i++){
+    const d=sph(0.010,dropM,-0.85+i*0.13+((i*29)%5)*0.01,y-0.035,0.735,V4O.drops);
+    d.scale.y=1.7; d.castShadow=false; }
+  for(const cx of[-0.48,0.48]) for(let i=0;i<16;i++){
+    const d=sph(0.011,dropM,cx-0.36+((i*173)%72)/100,-1.78+((i*271)%62)/100,0.665,V4O.drops);
+    d.scale.set(1,1.6,0.45); d.castShadow=false; }
+  V4O.drops.visible=false;
+}
+
 // ---------- camera: FAST word-cued focus (locked v4 style) ----------
 const POSE={
   WIDE:    {p:V3(0.35,0.35,8.7),  l:V3(0,0.02,0),       f:44},
@@ -760,11 +894,21 @@ function camAt(t){
   l.x+=Math.sin(t*0.7+0.5)*0.015;
   const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
   const roll=Math.sin(clamp01(u)*Math.PI)*0.022*(dir.x>=0?1:-1)+Math.sin(t*0.55)*0.0035;
+  // V4 hook punch: hard push-in inside the first second, settles by "steals"
+  const hook=sstep(0.02,0.42,t)*(1-sstep(0.85,1.35,t));
+  p.z-=hook*0.65; f-=hook*2.2;
+  // V4 money-shot impact shake (colder / forty / payoff), light + fast decay
+  for(const mt of[T.colder,T.forty,T.heatPump]){ const dt=t-mt;
+    if(dt>0&&dt<0.55){ const amp=0.045*Math.exp(-dt*7);
+      p.x+=Math.sin(dt*55)*amp; p.y+=Math.cos(dt*47)*amp*0.7; } }
+  // V4 loop-friendly end: settle back to the opening WIDE framing, fridge centred
+  const loopU=sstep(CFG.duration-2.3,CFG.duration-0.12,t);
+  if(loopU>0){ p.lerp(POSE.WIDE.p,loopU); l.lerp(POSE.WIDE.l,loopU); f=lerp(f,POSE.WIDE.f,loopU); }
   return {p,l,f,pulse,target:cur.l,roll};
 }
 // ---------- labels (pill + leader line, overlay, clamped below captions) ----------
 const LABELS=[
- {txt:'STEALS HEAT', t0:T.steals, t1:LE(0)+0.2, at:()=>V3(-0.1,0.55,0.45), dx:0,dy:0.17},
+ {txt:'STEALS HEAT', t0:T.steals+1.15, t1:LE(0)+0.2, at:()=>V3(-0.1,0.55,0.45), dx:0,dy:0.17},
  {txt:'HIDDEN COILS', t0:T.refrigerant, t1:LE(1)+0.2, at:()=>V3(1.24,1.35,0.3), dx:-0.20,dy:-0.06},
  {txt:'COMPRESSOR', t0:T.compressor, t1:LE(2)+0.2, at:()=>V3(0.55,-2.02,0.5), dx:-0.08,dy:-0.18},
  {txt:'CONDENSER COILS', t0:T.condenser, t1:LE(3), at:()=>V3(1.24,0.45,0.2), dx:-0.04,dy:0.18},
@@ -798,7 +942,8 @@ function update(t){
     steam.set(i,V3(-3.86+Math.sin(t*2.4+i*2.1)*0.05*u, -0.02+u*0.85, -1.10+Math.cos(t*2.0+i)*0.04*u),
       new THREE.Color(0xffffff).multiplyScalar(0.9)); } steam.done();
   // doors ghost on "steals", stay ghost (interior is the story), firm up a touch at payoff
-  const ghost=sstep(T.cold,T.steals+0.4,t);
+  const loopU=sstep(CFG.duration-2.3,CFG.duration-0.12,t);
+  const ghost=sstep(T.cold,T.steals+0.4,t)*(1-loopU*0.94);
   const payoff=sstep(T.heatPump,LE(9),t);
   M.door.opacity=1-ghost*(0.84-payoff*0.22);
   M.door.depthWrite=ghost<0.4;
@@ -806,12 +951,13 @@ function update(t){
   if(V2.plateMat) V2.plateMat.opacity=1-ghost*0.85;
   if(V2.dotMat) V2.dotMat.opacity=1-ghost*0.9;
   if(window.__dispenserTray) window.__dispenserTray.material.opacity=1-ghost*0.85;
+  for(const m of doorBinMats) m.opacity=1-ghost*0.90;
   doorL.position.z=Math.sin(t*1.3)*0.004*(1-ghost); doorR.position.z=Math.cos(t*1.15)*0.004*(1-ghost);
-  const baseGhost=sstep(T.hidden,T.refrigerant,t);
+  const baseGhost=sstep(T.hidden,T.refrigerant,t)*(1-loopU*0.94);
   baseFront.material.opacity=1-baseGhost*0.92; baseFront.material.depthWrite=baseGhost<0.4;
   grilleMat.opacity=1-baseGhost*0.94;
   // refrigerant flow appears on its word, never before
-  const flowOn=sstep(T.refrigerant-0.2,T.refrigerant+0.5,t);
+  const flowOn=sstep(T.refrigerant-0.2,T.refrigerant+0.5,t)*(1-loopU*0.85);
   const flowSpeed=0.020+0.012*sstep(T.compressor,T.hotGas,t);
   flow.mat.opacity=0.95*flowOn; flowGlow.mat.opacity=0.30*flowOn;
   if(flowOn>0){ for(let i=0;i<flow.n;i++){ const s=i/flow.n+t*flowSpeed;
@@ -832,9 +978,9 @@ function update(t){
   tubeMats.discharge.emissiveIntensity=0.12+0.85*sstep(T.hotGas,T.hotGas+0.6,t);
   // condenser dumps heat into the room on "dumping"
   const dumpOn=sstep(T.dumping,T.dumping+0.5,t);
-  condLight.intensity=16*dumpOn*(0.8+0.2*Math.sin(t*5.3))+8*payoff;
+  condLight.intensity=(16*dumpOn*(0.8+0.2*Math.sin(t*5.3))+8*payoff)*(1-loopU*0.75);
   tubeMats.condenser.emissiveIntensity=0.35+1.25*dumpOn;
-  condHeat.mat.opacity=0.92*dumpOn;
+  condHeat.mat.opacity=0.92*dumpOn*(1-loopU*0.92);
   if(dumpOn>0){ for(let i=0;i<condHeat.n;i++){ const u=((i*0.618)+t*0.14)%1;
       const y0=lerp(-1.0,1.95,((i*37)%100)/100), z0=lerp(-0.55,0.55,((i*53)%100)/100);
       const sw=u*5.2+i*0.7;
@@ -846,7 +992,7 @@ function update(t){
   gaugeNeedle.rotation.z=lerp(-2.15,1.55,crashU); // high -> low (needle sweeps down-left)
   const coldOn=sstep(T.colder,T.colder+0.6,t);
   frost.scale.setScalar(Math.max(0.01,coldOn*0.95*(1+0.08*Math.sin(t*6))));
-  frostLight.intensity=10*coldOn*(1-sstep(T.evaporator,LE(6),t)*0.6);
+  frostLight.intensity=7.5*coldOn*(1-sstep(T.evaporator,LE(6),t)*0.6)*(1-loopU);
   tubeMats.capillary.emissiveIntensity=0.35+0.8*coldOn;
   const frostGrow=sstep(T.colder,T.absorbs+1.2,t);
   if(V2.frostPatch){ V2.frostPatch.material.opacity=0.85*frostGrow;
@@ -860,7 +1006,7 @@ function update(t){
   // red heat rises off the food on "steals"; drawn into evaporator on "absorbs"
   const stealOn=sstep(T.steals,T.steals+0.5,t);
   const absorbU=sstep(T.absorbs,T.absorbs+0.8,t);
-  foodHeat.mat.opacity=0.97*stealOn*(1-sstep(T.forty,LE(7),t)*0.55);
+  foodHeat.mat.opacity=0.97*stealOn*(1-sstep(T.forty,LE(7),t)*0.55)*(1-loopU*0.92);
   if(stealOn>0){ for(let i=0;i<foodHeat.n;i++){ const spot=foodSpots[i%foodSpots.length];
       const u=((i*0.541)+t*0.16)%1;
       const tw=u*7.0+i*1.7;
@@ -871,11 +1017,12 @@ function update(t){
   // blue chilled air circulates the shelves from "chilled"
   const chillOn=sstep(T.chilled,T.chilled+0.7,t);
   tubeMats.evaporator.emissiveIntensity=0.35+0.85*sstep(T.evaporator,T.absorbs,t);
-  fridgeLight.intensity=2.6+7*chillOn+4*payoff;
-  if(V2.ledGlow) V2.ledGlow.material.opacity=0.28+0.30*chillOn+0.06*Math.sin(t*2.3);
+  fridgeLight.intensity=(1.9+4.6*chillOn+3*payoff)*(1-loopU*0.55);
+  if(V2.ledGlow) V2.ledGlow.material.opacity=0.20+0.22*chillOn+0.06*Math.sin(t*2.3);
   if(V2.drops) V2.drops.visible=chillOn>0.25||absorbU>0.4;
+  if(V4O.drops) V4O.drops.visible=chillOn>0.25||absorbU>0.4;
   if(V2.milk) V2.milk.rotation.z=Math.sin(t*1.7)*0.008;
-  chilledAir.mat.opacity=0.8*Math.max(chillOn,absorbU*0.55);
+  chilledAir.mat.opacity=0.8*Math.max(chillOn,absorbU*0.55)*(1-loopU*0.9);
   if(chilledAir.mat.opacity>0){ for(let i=0;i<chilledAir.n;i++){
       const lvl=i%4, yBase=[1.52,0.82,0.08,-0.68][lvl];
       const a=t*(0.55+lvl*0.09)+i*2.399;
@@ -934,7 +1081,7 @@ function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
   let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
   const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
   const nxt=SEQ.find(s=>s.li===li+1);
-  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+1.6];
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
   const said=inLine.filter(s=>s.t0-0.05<=t);
   return[li,said.length?said.at(-1).k:-1,true]; }
 function drawOverlay(t){
@@ -957,6 +1104,23 @@ function drawOverlay(t){
     octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
     octx.globalAlpha=1;
   }
+  // V4 hook flash: "IT STEALS HEAT" on the steals word, ~1s, locked caption
+  // style (Anton caps, white fill, black outline, red glow), clear of captions
+  { const fl=t-T.steals;
+    if(fl>=-0.02&&fl<1.05){ const a=sstep(-0.02,0.10,fl)*(1-sstep(0.78,1.05,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.082*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText('IT STEALS HEAT').width>W*0.94&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.42;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText('IT STEALS HEAT',W/2,H*0.66); octx.strokeText('IT STEALS HEAT',W/2,H*0.66);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText('IT STEALS HEAT',W/2,H*0.66);
+      octx.restore(); octx.textAlign='left'; } }
   const [li,wi,show]=captionAt(t); if(!show||li<0) return;
   const words=LINES[li];
   const chunks=[]; let ci=0;
@@ -999,7 +1163,7 @@ function drawFrame(t){
   update(t);
   renderer.setRenderTarget(null); renderer.render(scene,camera);
   octx.globalAlpha=1;
-  try{ octx.filter='saturate(1.26) contrast(1.16) brightness(0.99)'; }catch(e){}
+  try{ octx.filter='saturate(1.18) contrast(1.16) brightness(0.98)'; }catch(e){}
   octx.drawImage(glc,0,0,W,H);
   // depth of field: blurred copy masked to frame edges, centre (named object) stays sharp
   try{ const dw=Math.round(W/2), dh=Math.round(H/2);
@@ -1017,7 +1181,7 @@ function drawFrame(t){
     octx.drawImage(dofC,0,0,W,H); octx.globalAlpha=1;
   }catch(e){ octx.globalAlpha=1; }
   // soft bloom pass (screen blend, blurred) for LED/waves/metal highlights
-  try{ octx.globalCompositeOperation='screen'; octx.globalAlpha=0.075;
+  try{ octx.globalCompositeOperation='screen'; octx.globalAlpha=0.055;
     octx.filter='blur(14px) saturate(1.3) brightness(1.12)';
     octx.drawImage(glc,0,0,W,H);
     octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; octx.filter='none';
@@ -1030,16 +1194,17 @@ function drawFrame(t){
     octx.globalAlpha=0.05; octx.globalCompositeOperation='overlay';
     for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
     octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
-  const fade=(1-sstep(0,0.35,t))+sstep(CFG.duration-0.55,CFG.duration,t);
+  const fade=(1-sstep(0,0.12,t)); // V4: no end fade, last frame loops to first
   if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
   drawOverlay(t);
 }
-for(const src of['https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2',
-  'build/anton-latin-400-normal.woff2']){
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
   try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
-for(const w of[600,700,800]){ try{ const f=new FontFace('Montserrat',
-  `url(https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2)`,{weight:String(w)});
-  await f.load(); document.fonts.add(f);}catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
 setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
 const SFX=[
  {t:0,type:'roomtone',dur:CFG.duration,gain:0.04},

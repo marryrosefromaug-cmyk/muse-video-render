@@ -9,6 +9,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 /* One continuous scene, zero hard cuts: kitchen + stainless fridge, doors ghost,
    hidden refrigerant loop revealed (compressor -> condenser -> capillary ->
    evaporator), camera punches to each named part on its exact narration word.
@@ -37,10 +38,13 @@ const T={ fridge:WT(0,1), cold:WT(0,4), steals:WT(0,6), throws:WT(0,12),
 
 const glc=document.getElementById('gl');
 const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
-renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.18;
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
-const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x2a2118,14,30);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x2a2118,16,34);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.30; }
 const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,60);
 const out=document.getElementById('out'), octx=out.getContext('2d');
 let W=720,H=1280;
@@ -84,27 +88,63 @@ const gaugeT=canvasTex(256,256,(g)=>{ g.fillStyle='#f6f2e8'; g.beginPath(); g.ar
     g.strokeStyle=i>11?'#d63a22':'#5c5142'; g.lineWidth=i%4===0?7:3.5;
     g.beginPath(); g.moveTo(128+Math.cos(a)*94,128+Math.sin(a)*94);
     g.lineTo(128+Math.cos(a)*112,128+Math.sin(a)*112); g.stroke(); } });
+const tileT=canvasTex(512,256,(g,w,h)=>{ g.fillStyle='#aebfb2'; g.fillRect(0,0,w,h);
+  const tw=128,th=64;
+  for(let r=0;r<h/th;r++) for(let c=-1;c<w/tw+1;c++){ const x=c*tw+(r%2?tw/2:0),y=r*th;
+    const gr=g.createLinearGradient(x,y,x+tw,y+th);
+    gr.addColorStop(0,'#c9dcd2'); gr.addColorStop(0.5,'#b3c9bb'); gr.addColorStop(1,'#9db5a4');
+    g.fillStyle=gr; g.fillRect(x+3,y+3,tw-6,th-6);
+    g.fillStyle='rgba(255,255,255,0.28)'; g.fillRect(x+3,y+3,tw-6,7); }
+  g.strokeStyle='rgba(90,104,94,0.9)'; g.lineWidth=3;
+  for(let r=0;r<=h/th;r++){g.beginPath();g.moveTo(0,r*th);g.lineTo(w,r*th);g.stroke();} });
+tileT.repeat.set(2,1);
+const marbleT=canvasTex(512,256,(g,w,h)=>{ g.fillStyle='#e9e1d2'; g.fillRect(0,0,w,h);
+  for(let i=0;i<26;i++){ g.strokeStyle=`rgba(${140+(i*31)%60},${128+(i*17)%50},${108+(i*23)%40},${0.10+((i*13)%18)/100})`;
+    g.lineWidth=0.8+(i%3); g.beginPath(); let x=(i*197)%w,y=0; g.moveTo(x,y);
+    while(y<h){ y+=18+((i*29)%22); x+=((i*41)%49)-24; g.lineTo(x,y);} g.stroke(); }
+  for(let i=0;i<900;i++){ g.fillStyle=`rgba(120,108,88,${0.05+((i*7)%10)/100})`;
+    g.fillRect((i*173)%w,(i*271)%h,2,2);} });
+const noiseBump=canvasTex(256,256,(g,w,h)=>{ g.fillStyle='#808080'; g.fillRect(0,0,w,h);
+  for(let i=0;i<9000;i++){ const v=96+((i*37)%64); g.fillStyle=`rgb(${v},${v},${v})`;
+    g.fillRect((i*173)%w,(i*271)%h,2,2);} });
+noiseBump.colorSpace=THREE.NoColorSpace;
+const frostT=canvasTex(256,256,(g,w,h)=>{ g.clearRect(0,0,w,h);
+  for(let i=0;i<240;i++){ const x=(i*173)%w,y=(i*271)%h,r=8+((i*29)%36);
+    const rg=g.createRadialGradient(x,y,1,x,y,r);
+    rg.addColorStop(0,'rgba(235,250,255,0.85)'); rg.addColorStop(1,'rgba(200,235,250,0)');
+    g.fillStyle=rg; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+  g.strokeStyle='rgba(255,255,255,0.75)';
+  for(let i=0;i<70;i++){ const x=(i*197)%w,y=(i*149)%h;
+    for(let k=0;k<6;k++){ const a=k*Math.PI/3+(i%7)*0.2;
+      g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*13,y+Math.sin(a)*13); g.stroke(); } } });
+const greenT=canvasTex(256,384,(g,w,h)=>{ const gr=g.createLinearGradient(0,0,0,h);
+  gr.addColorStop(0,'#cfe6ef'); gr.addColorStop(0.42,'#e9f0dc'); gr.addColorStop(1,'#7fae72');
+  g.fillStyle=gr; g.fillRect(0,0,w,h);
+  for(let i=0;i<90;i++){ const x=(i*173)%w,y=h*0.42+((i*271)%(h*0.58)),r=16+((i*29)%42);
+    g.fillStyle=`rgba(${86+(i*23)%36},${128+(i*31)%42},${84+(i*17)%30},0.42)`;
+    g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+  g.fillStyle='rgba(255,242,198,0.95)'; g.beginPath(); g.arc(w*0.72,h*0.18,30,0,7); g.fill(); });
 
 // ---------- materials ----------
 const M={
-  steel:new THREE.MeshPhysicalMaterial({map:steelT,color:0xd6dce2,roughness:0.32,metalness:0.85,clearcoat:0.5,clearcoatRoughness:0.3}),
+  steel:new THREE.MeshPhysicalMaterial({map:steelT,bumpMap:noiseBump,bumpScale:0.6,color:0xd6dce2,roughness:0.34,metalness:0.88,clearcoat:0.55,clearcoatRoughness:0.28,envMapIntensity:1.15}),
   steelDark:new THREE.MeshStandardMaterial({color:0x6d767f,roughness:0.45,metalness:0.85}),
-  door:new THREE.MeshPhysicalMaterial({map:steelT,color:0xdde3ea,roughness:0.26,metalness:0.85,clearcoat:0.7,clearcoatRoughness:0.22,transparent:true}),
-  liner:new THREE.MeshStandardMaterial({color:0xe8f1f6,roughness:0.55,metalness:0.05}),
+  door:new THREE.MeshPhysicalMaterial({map:steelT,bumpMap:noiseBump,bumpScale:0.5,color:0xdde3ea,roughness:0.27,metalness:0.88,clearcoat:0.75,clearcoatRoughness:0.2,transparent:true,envMapIntensity:1.25}),
+  liner:new THREE.MeshStandardMaterial({color:0xd9e6ee,roughness:0.5,metalness:0.05,envMapIntensity:0.35}),
   linerBack:new THREE.MeshStandardMaterial({color:0xdcebf4,roughness:0.6,metalness:0.05,emissive:0x1c3d52,emissiveIntensity:0.25}),
-  glass:new THREE.MeshPhysicalMaterial({color:0xcfe8f2,roughness:0.08,metalness:0,transparent:true,opacity:0.38,clearcoat:1}),
+  glass:new THREE.MeshPhysicalMaterial({color:0xd8f0f8,roughness:0.06,metalness:0,transparent:true,opacity:0.34,clearcoat:1,clearcoatRoughness:0.06,envMapIntensity:1.6,ior:1.45}),
   crisper:new THREE.MeshPhysicalMaterial({color:0xd8ecf4,roughness:0.25,metalness:0,transparent:true,opacity:0.45,clearcoat:0.6}),
-  copper:new THREE.MeshStandardMaterial({color:0xb87333,roughness:0.32,metalness:0.95,emissive:0x3a1c05,emissiveIntensity:0.35}),
+  copper:new THREE.MeshStandardMaterial({color:0xc07a3e,roughness:0.26,metalness:1.0,emissive:0x3a1c05,emissiveIntensity:0.35,envMapIntensity:1.3}),
   alu:new THREE.MeshStandardMaterial({color:0xc3ccd4,roughness:0.38,metalness:0.9}),
   blackMetal:new THREE.MeshStandardMaterial({color:0x1d2126,roughness:0.42,metalness:0.7}),
   coilDark:new THREE.MeshStandardMaterial({color:0x2c2f33,roughness:0.5,metalness:0.75,emissive:0x400f04,emissiveIntensity:0.3}),
-  cabinet:new THREE.MeshStandardMaterial({color:0x44586b,roughness:0.62,metalness:0.05}),
+  cabinet:new THREE.MeshStandardMaterial({color:0x42576a,bumpMap:noiseBump,bumpScale:0.35,roughness:0.55,metalness:0.05,envMapIntensity:0.55}),
   cabinetTop:new THREE.MeshStandardMaterial({color:0x50667c,roughness:0.6,metalness:0.05}),
-  counter:new THREE.MeshPhysicalMaterial({color:0xe6ded2,roughness:0.3,metalness:0.05,clearcoat:0.6}),
+  counter:new THREE.MeshPhysicalMaterial({map:marbleT,color:0xf2eadc,roughness:0.18,metalness:0.05,clearcoat:0.9,clearcoatRoughness:0.12,envMapIntensity:1.1}),
   wall:new THREE.MeshStandardMaterial({color:0xe9dfcf,roughness:0.95}),
-  tile:new THREE.MeshStandardMaterial({color:0xbccfc6,roughness:0.35,metalness:0.05}),
+  tile:new THREE.MeshPhysicalMaterial({map:tileT,color:0xe4efe8,roughness:0.16,metalness:0.05,clearcoat:0.85,clearcoatRoughness:0.15,envMapIntensity:0.9}),
 };
-const std=(c,r=0.7,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const std=(c,r=0.7,m=0)=>new THREE.MeshPhysicalMaterial({color:c,roughness:r,metalness:m,clearcoat:r<0.65?0.45:0.08,clearcoatRoughness:0.35,envMapIntensity:0.42});
 function box(w,h,d,mat,x=0,y=0,z=0,parent=scene){ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   b.position.set(x,y,z); b.castShadow=true; b.receiveShadow=true; parent.add(b); return b; }
 function rbox(w,h,d,r,mat,x=0,y=0,z=0,parent=scene){ const b=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,3,r),mat);
@@ -122,7 +162,7 @@ function sph(r,mat,x=0,y=0,z=0,parent=scene){ const s=new THREE.Mesh(new THREE.S
   const bg=new THREE.Mesh(new THREE.PlaneGeometry(34,20),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(bgC),fog:false}));
   bg.position.set(0,2.5,-4.6); scene.add(bg);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,18),
-    new THREE.MeshPhysicalMaterial({map:floorT,roughness:0.42,metalness:0.04,clearcoat:0.45,clearcoatRoughness:0.4}));
+    new THREE.MeshPhysicalMaterial({map:floorT,bumpMap:noiseBump,bumpScale:0.4,roughness:0.34,metalness:0.04,clearcoat:0.7,clearcoatRoughness:0.28,envMapIntensity:0.8}));
   floor.rotation.x=-Math.PI/2; floor.position.set(0,-2.36,2.5); floor.receiveShadow=true; scene.add(floor);
   // left cabinets + counter + uppers
   const cab=new THREE.Group(); cab.position.set(-2.85,-2.36,-1.15); scene.add(cab);
@@ -149,7 +189,7 @@ function sph(r,mat,x=0,y=0,z=0,parent=scene){ const s=new THREE.Mesh(new THREE.S
   // window right, daylight
   const win=new THREE.Group(); win.position.set(3.15,1.05,-4.45); scene.add(win);
   const pane=new THREE.Mesh(new THREE.PlaneGeometry(2.1,3.5),
-    new THREE.MeshBasicMaterial({color:0xcfe4ee,fog:false})); win.add(pane);
+    new THREE.MeshBasicMaterial({map:greenT,fog:false})); win.add(pane); window.__winPane=pane;
   const frameM=std(0x5a4a38,0.6,0.2);
   const mkBar=(w,h,x,y)=>box(w,h,0.1,frameM,x,y,0.05,win);
   mkBar(2.3,0.14,0,1.82); mkBar(2.3,0.14,0,-1.82); mkBar(0.14,3.78,-1.12,0); mkBar(0.14,3.78,1.12,0);
@@ -159,7 +199,7 @@ function sph(r,mat,x=0,y=0,z=0,parent=scene){ const s=new THREE.Mesh(new THREE.S
   sunDisc.position.set(0.5,1.05,0.02); win.add(sunDisc);
   const shaft=new THREE.Mesh(new THREE.PlaneGeometry(2.2,7),
     new THREE.MeshBasicMaterial({color:0xffe9c4,transparent:true,opacity:0.07,depthWrite:false,side:THREE.DoubleSide}));
-  shaft.position.set(2.1,-0.2,-2.6); shaft.rotation.z=0.55; shaft.rotation.y=-0.3; scene.add(shaft);
+  shaft.position.set(2.1,-0.2,-2.6); shaft.rotation.z=0.55; shaft.rotation.y=-0.3; scene.add(shaft); window.__shaft=shaft;
   // pendant lamps
   for(const px of[-2.2,2.35]){ const cord=cyl(0.014,0.014,1.5,M.blackMetal,px,3.85,-0.9);
     const shade=new THREE.Mesh(new THREE.ConeGeometry(0.34,0.42,32,1,true),
@@ -180,11 +220,11 @@ function sph(r,mat,x=0,y=0,z=0,parent=scene){ const s=new THREE.Mesh(new THREE.S
   art.position.set(-2.95,2.5,-4.5); scene.add(art);
   box(1.05,1.3,0.06,std(0x5a4a38,0.6,0.2),-2.95,2.5,-4.56);
 }
-scene.add(new THREE.HemisphereLight(0xfff2dd,0x4a3826,1.02));
+scene.add(new THREE.HemisphereLight(0xfff2dd,0x4a3826,0.82));
 const sun=new THREE.DirectionalLight(0xffe8c8,3.2); sun.position.set(4.5,4.5,4.5);
 sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-4;sun.shadow.camera.right=4;sun.shadow.camera.top=4;sun.shadow.camera.bottom=-4;
-scene.add(sun);
+sun.shadow.radius=6; sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.02; scene.add(sun);
 const fill=new THREE.DirectionalLight(0xd8ecf8,0.85); fill.position.set(-4,2,5); scene.add(fill);
 const fridgeLight=new THREE.PointLight(0x9fe4ff,3.5,5.5); fridgeLight.position.set(0,1.5,0.35); scene.add(fridgeLight);
 const condLight=new THREE.PointLight(0xff7a30,0,6); condLight.position.set(1.9,0.3,0.4); scene.add(condLight);
@@ -421,6 +461,93 @@ for(let i=0;i<14;i++){ const a=i/14*Math.PI*2;
 sph(0.055,new THREE.MeshStandardMaterial({color:0xc8f0ff,roughness:0.3,emissive:0x2a8ab8,emissiveIntensity:0.5}),0,0,0.02,frost);
 frost.scale.setScalar(0.01);
 
+
+// ---------- V2 detail pass: realism dressing ----------
+const V2={};
+{ // sink + faucet on left counter, cutting board, utensil jar (no text)
+  const cabX=-2.85, topY=-2.36+1.715, cz=-1.15;
+  const sink=rbox(0.95,0.07,0.62,0.03,M.steelDark,cabX+0.55,topY+0.01,cz+0.10);
+  rbox(0.82,0.05,0.50,0.03,std(0x39424c,0.35,0.8),cabX+0.55,topY+0.035,cz+0.10);
+  const faucet=new THREE.Group(); faucet.position.set(cabX+0.55,topY,cz-0.28); scene.add(faucet);
+  cyl(0.035,0.045,0.42,M.alu,0,0.21,0,faucet);
+  const arc=new THREE.Mesh(new THREE.TorusGeometry(0.20,0.028,12,28,Math.PI*0.62),M.alu);
+  arc.position.set(0,0.42,0.02); arc.rotation.set(0,Math.PI/2,0.5); arc.castShadow=true; faucet.add(arc);
+  cyl(0.028,0.033,0.16,M.alu,0,0.40,0.34,faucet);
+  const board=rbox(0.62,0.04,0.40,0.02,std(0xb98a5a,0.8),cabX-0.75,topY+0.03,cz+0.28);
+  board.rotation.y=0.18;
+  for(let i=0;i<3;i++){ const tom=sph(0.075,std(0xd8402e,0.35),cabX-0.88+i*0.17,topY+0.12,cz+0.28+(i%2)*0.08);
+    cyl(0.012,0.012,0.05,std(0x3d7a46,0.9),tom.position.x,topY+0.20,tom.position.z); }
+  cyl(0.11,0.09,0.26,std(0x8a94a0,0.4,0.6),cabX+1.18,topY+0.13,cz-0.32);
+  for(let i=0;i<4;i++){ const u=cyl(0.014,0.014,0.42,std(0x6a4a2e,0.8),cabX+1.13+i*0.035,topY+0.40,cz-0.32);
+    u.rotation.z=(i-1.5)*0.14; }
+  // right-side small counter run for depth balance
+  const rc=new THREE.Group(); rc.position.set(3.05,-2.36,-1.35); scene.add(rc);
+  box(1.9,1.62,1.15,M.cabinet,0,0.81,0,rc); box(2.0,0.09,1.28,M.counter,0,1.67,0.02,rc);
+  for(let i=0;i<2;i++){ box(0.8,1.34,0.05,M.cabinetTop,-0.46+i*0.92,0.82,0.60,rc);
+    const hd=cyl(0.022,0.022,0.42,M.alu,-0.46+i*0.92,1.32,0.66,rc); hd.rotation.z=Math.PI/2; }
+  cyl(0.16,0.12,0.30,std(0xa8523a,0.75),-0.45,1.87,-0.2,rc);
+  V2.plant2=new THREE.Group(); V2.plant2.position.set(-0.45,2.02,-0.2); rc.add(V2.plant2);
+  for(let i=0;i<9;i++){ const lf=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.55,8),std(0x35703f,0.9));
+    const a=i/9*Math.PI*2; lf.position.set(Math.cos(a)*0.08,0.24,Math.sin(a)*0.08);
+    lf.rotation.set(Math.sin(a)*0.55,0,Math.cos(a)*0.55); V2.plant2.add(lf); }
+  const toaster=rbox(0.52,0.34,0.34,0.06,M.steel,0.45,1.89,0.05,rc);
+  box(0.36,0.03,0.07,M.blackMetal,0.45,2.07,0.0,rc); box(0.36,0.03,0.07,M.blackMetal,0.45,2.07,0.12,rc);
+  rbox(0.30,0.16,0.05,0.03,std(0xe8c898,0.85),0.42,2.12,0.0,rc);
+  // fridge gasket (rubber seal) around opening + centre mullion shadow line
+  const gasket=std(0x3a4046,0.9);
+  box(0.07,4.15,0.07,gasket,-1.0,0.20,0.86,fridge); box(0.07,4.15,0.07,gasket,1.0,0.20,0.86,fridge);
+  box(2.05,0.07,0.07,gasket,0,2.28,0.86,fridge); box(2.05,0.07,0.07,gasket,0,-1.90,0.86,fridge);
+  box(0.035,4.28,0.03,std(0x22282e,0.7),0,0.22,0.955,fridge);
+  // blank maker plate + control dots on right door (no text/logo)
+  V2.plateMat=new THREE.MeshPhysicalMaterial({color:0xb9c2ca,roughness:0.3,metalness:0.9,transparent:true,envMapIntensity:1.2});
+  const plate=rbox(0.34,0.10,0.02,0.02,V2.plateMat,0.56,2.02,0.97,doorR);
+  V2.dotMat=new THREE.MeshBasicMaterial({color:0x7fe8ff,transparent:true});
+  for(let i=0;i<3;i++) sph(0.02,V2.dotMat,0.44+i*0.11,1.86,0.965,doorR);
+  // LED glow sprite inside top
+  const ledGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:dotT,color:0x9fe4ff,transparent:true,opacity:0.35,depthWrite:false}));
+  ledGlow.position.set(0,2.10,0.55); ledGlow.scale.set(2.4,0.7,1); fridge.add(ledGlow); V2.ledGlow=ledGlow;
+  // glass shelf edge highlight strips
+  for(const y of shelfY) box(1.92,0.012,0.02,new THREE.MeshBasicMaterial({color:0xbfeaff}),0,y+0.02,0.72,fridge);
+  // food realism: stems, leaves, liquid levels, jar contents line
+  const stemM=std(0x4a3520,0.9), leafM=std(0x3d7a46,0.85);
+  for(const [x,y,z] of [[0.13,0.95,0.28],[0.43,0.95,0.28],[0.28,1.02,0.28],[-0.20,0.20,0.30],[0.10,0.20,0.30]]){
+    cyl(0.011,0.014,0.07,stemM,x,y+0.05,z,fridge);
+    const lf=sph(0.045,leafM,x+0.04,y+0.08,z,fridge); lf.scale.set(1.4,0.35,0.8); lf.rotation.z=-0.5; }
+  // milk liquid + glass bottle sheen overlays
+  const milk=cyl(0.128,0.128,0.42,new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.25,clearcoat:0.6}),-0.72,0.80,0.05,fridge);
+  V2.milk=milk;
+  const juice=cyl(0.088,0.088,0.30,new THREE.MeshPhysicalMaterial({color:0x7ac24e,roughness:0.2,transparent:true,opacity:0.85,clearcoat:0.8}),-0.78,-0.76,-0.10,fridge);
+  // condensation droplets on cold back wall + bottles (appear with chill)
+  V2.drops=new THREE.Group(); fridge.add(V2.drops);
+  const dropM=new THREE.MeshPhysicalMaterial({color:0xd8f2ff,roughness:0.05,transparent:true,opacity:0.75,clearcoat:1,envMapIntensity:1.8});
+  for(let i=0;i<70;i++){ const d=sph(0.012+((i*13)%10)*0.0016,dropM,
+      -0.85+((i*173)%170)/100, -1.5+((i*271)%340)/100, -0.60, V2.drops);
+    d.scale.z=0.45; d.castShadow=false; }
+  for(let i=0;i<26;i++){ const a=i*2.399;
+    const d=sph(0.011,dropM,-0.72+Math.cos(a)*0.135,0.68+((i*37)%44)/100,0.05+Math.sin(a)*0.135,V2.drops);
+    d.castShadow=false; }
+  V2.drops.visible=false;
+  // frost patches on evaporator fins (grow on colder/absorbs)
+  V2.frostPatch=new THREE.Mesh(new THREE.PlaneGeometry(1.72,0.80),
+    new THREE.MeshBasicMaterial({map:frostT,transparent:true,opacity:0,depthWrite:false}));
+  V2.frostPatch.position.set(0,1.81,-0.50); fridge.add(V2.frostPatch);
+  V2.frostPatch2=V2.frostPatch.clone(); V2.frostPatch2.position.set(-0.62,-1.55,0.62);
+  V2.frostPatch2.scale.set(0.45,1.4,1); fridge.add(V2.frostPatch2);
+  // compressor cast texture bands + blank label plate + mounting springs
+  for(let i=0;i<3;i++){ const band=new THREE.Mesh(new THREE.TorusGeometry(0.325-i*0.012,0.014,10,44),
+      std(0x2c3138,0.5,0.7));
+    band.position.set(0,-0.10+i*0.13,-0.06); band.rotation.x=Math.PI/2; band.scale.y=0.92; comp.add(band); }
+  const clabel=rbox(0.20,0.12,0.015,0.02,std(0x9aa2ac,0.4,0.7),-0.24,0.16,0.20,comp); clabel.rotation.y=0.5;
+  clabel.rotation.x=-0.35;
+  for(const fx of[-0.24,0.24]) for(let i=0;i<4;i++){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.045,0.011,8,20),M.steelDark);
+    ring.position.set(fx,-0.40+i*0.035,0); ring.rotation.x=Math.PI/2; comp.add(ring); }
+  // contact shadow blob under fridge
+  const blob=new THREE.Mesh(new THREE.PlaneGeometry(3.4,2.6),
+    new THREE.MeshBasicMaterial({map:dotT,color:0x1a1008,transparent:true,opacity:0.42,depthWrite:false}));
+  blob.rotation.x=-Math.PI/2; blob.position.set(0.15,-2.345,0.35); scene.add(blob);
+}
+
 // ---------- particles ----------
 function makePoints(n,size,additive=true){ const pos=new Float32Array(n*3), col=new Float32Array(n*3);
   const geo=new THREE.BufferGeometry();
@@ -433,10 +560,13 @@ function makePoints(n,size,additive=true){ const pos=new Float32Array(n*3), col=
     set(i,p,c){ pos[i*3]=p.x;pos[i*3+1]=p.y;pos[i*3+2]=p.z;
       col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b; },
     done(){ geo.attributes.position.needsUpdate=true; geo.attributes.color.needsUpdate=true; } }; }
-const flow=makePoints(300,0.105);
-const foodHeat=makePoints(120,0.115,false);
-const condHeat=makePoints(150,0.26,false);
-const chilledAir=makePoints(150,0.09);
+const flow=makePoints(460,0.082);
+const flowGlow=makePoints(150,0.20);
+const dust=makePoints(130,0.035,false);
+const steam=makePoints(60,0.14,false);
+const foodHeat=makePoints(150,0.105,false);
+const condHeat=makePoints(190,0.24,false);
+const chilledAir=makePoints(210,0.075);
 const frostSpark=makePoints(50,0.06);
 const foodSpots=[[-0.55,1.5,0.18],[0.28,0.95,0.28],[-0.62,0.18,0.1],[-0.05,0.12,0.3],
   [0.58,0.12,0.05],[0.05,-0.45,0.05],[-0.72,1.25,0.05],[0.68,-0.55,0.15]];
@@ -474,7 +604,8 @@ const CUEDEF=[
 ];
 const CUES=CUEDEF.map(([li,k,pose,name])=>({t:WT(li,k),pose,name}));
 window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
-const easeOutBack=u=>{const c=1.35;return 1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);};
+const easeOutBack=u=>{const c=1.15;const back=1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);
+  const cubic=1-Math.pow(1-u,3); return cubic*0.72+back*0.28;};
 function camAt(t){
   let i=-1; for(let j=0;j<CUES.length;j++) if(t>=CUES[j].t) i=j;
   const cur=i>=0?POSE[CUES[i].pose]:POSE.WIDE;
@@ -484,11 +615,17 @@ function camAt(t){
   const dur=Math.max(0.35,Math.min(0.6,(nextT-t0)*0.45));
   const u=clamp01((t-t0)/dur), e=easeOutBack(u);
   const p=prev.p.clone().lerp(cur.p,e), l=prev.l.clone().lerp(cur.l,e);
+  const arc=Math.sin(clamp01(u)*Math.PI);
+  const dir=cur.p.clone().sub(prev.p); const side=V3(-dir.z,0,dir.x);
+  if(side.lengthSq()>0.001){ side.normalize(); p.addScaledVector(side,arc*Math.min(0.34,dir.length()*0.10)); }
+  p.y+=arc*0.10;
   let f=lerp(prev.f,cur.f,clamp01(e));
   f+=Math.sin(u*Math.PI)*2.6;
   const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
   p.z-=hold*0.16;
-  p.x+=Math.sin(t*0.9)*0.028; p.y+=Math.sin(t*1.15+1.3)*0.020;
+  const orb=hold*0.10; // gentle orbit during hold
+  p.x+=Math.sin((t-t0)*0.85)*orb; p.y+=Math.sin((t-t0)*0.62+0.8)*orb*0.45;
+  p.x+=Math.sin(t*0.9)*0.022; p.y+=Math.sin(t*1.15+1.3)*0.016;
   l.x+=Math.sin(t*0.7+0.5)*0.015;
   const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
   return {p,l,f,pulse,target:cur.l};
@@ -515,22 +652,40 @@ function update(t){
   focusLight.intensity=c.pulse*22;
   camera.fov=c.f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
   if(window.__plant) window.__plant.rotation.z=Math.sin(t*0.9)*0.045;
+  if(V2.plant2) V2.plant2.rotation.z=Math.sin(t*0.8+1.2)*0.05;
+  if(window.__shaft) window.__shaft.material.opacity=0.055+0.03*(0.5+0.5*Math.sin(t*0.32));
+  window.__pulse=c.pulse;
+  // dust motes drifting in window shaft (always alive)
+  dust.mat.opacity=0.5;
+  for(let i=0;i<dust.n;i++){ const u=((i*0.618)+t*0.018)%1;
+    dust.set(i,V3(1.4+u*2.2+Math.sin(t*0.7+i*1.9)*0.16, 2.3-u*3.4+Math.cos(t*0.5+i)*0.12,
+      -2.4+((i*53)%100)/100*1.8), new THREE.Color(0xffe9c4)); } dust.done();
+  // kettle steam wisps
+  steam.mat.opacity=0.34;
+  for(let i=0;i<steam.n;i++){ const u=((i*0.377)+t*0.22)%1;
+    steam.set(i,V3(-3.86+Math.sin(t*2.4+i*2.1)*0.05*u, -0.02+u*0.85, -1.10+Math.cos(t*2.0+i)*0.04*u),
+      new THREE.Color(0xffffff).multiplyScalar(0.9)); } steam.done();
   // doors ghost on "steals", stay ghost (interior is the story), firm up a touch at payoff
   const ghost=sstep(T.cold,T.steals+0.4,t);
   const payoff=sstep(T.heatPump,LE(9),t);
   M.door.opacity=1-ghost*(0.84-payoff*0.22);
   M.door.depthWrite=ghost<0.4;
   if(window.__dispenser) window.__dispenser.material.opacity=1-ghost*0.85;
+  if(V2.plateMat) V2.plateMat.opacity=1-ghost*0.85;
+  if(V2.dotMat) V2.dotMat.opacity=1-ghost*0.9;
   if(window.__dispenserTray) window.__dispenserTray.material.opacity=1-ghost*0.85;
+  doorL.position.z=Math.sin(t*1.3)*0.004*(1-ghost); doorR.position.z=Math.cos(t*1.15)*0.004*(1-ghost);
   const baseGhost=sstep(T.hidden,T.refrigerant,t);
   baseFront.material.opacity=1-baseGhost*0.92; baseFront.material.depthWrite=baseGhost<0.4;
   grilleMat.opacity=1-baseGhost*0.94;
   // refrigerant flow appears on its word, never before
   const flowOn=sstep(T.refrigerant-0.2,T.refrigerant+0.5,t);
   const flowSpeed=0.020+0.012*sstep(T.compressor,T.hotGas,t);
-  flow.mat.opacity=0.95*flowOn;
+  flow.mat.opacity=0.95*flowOn; flowGlow.mat.opacity=0.30*flowOn;
   if(flowOn>0){ for(let i=0;i<flow.n;i++){ const s=i/flow.n+t*flowSpeed;
-      const {p,c:col}=loopAt(s); flow.set(i,p,col); } flow.done(); }
+      const {p,c:col}=loopAt(s); flow.set(i,p,col); } flow.done();
+    for(let i=0;i<flowGlow.n;i++){ const s=i/flowGlow.n+t*flowSpeed+0.004;
+      const {p,c:col}=loopAt(s); flowGlow.set(i,p,col); } flowGlow.done(); }
   // compressor piston + hot glow
   const compOn=sstep(T.compressor,T.compressor+0.4,t);
   const crankA=t*10.5;
@@ -538,6 +693,9 @@ function update(t){
   crank.rotation.z=-crankA*compOn;
   rod.position.y=-0.02+Math.sin(crankA)*0.028*compOn;
   rod.rotation.z=Math.cos(crankA)*0.18*compOn;
+  comp.position.y=-2.04+Math.sin(crankA*2)*0.006*compOn;
+  comp.position.x=0.55+Math.cos(crankA*2)*0.004*compOn;
+  comp.rotation.z=Math.sin(crankA)*0.006*compOn;
   compGlow.material.opacity=0.55*sstep(T.hotGas,T.hotGas+0.5,t)*(0.75+0.25*Math.sin(t*7));
   tubeMats.discharge.emissiveIntensity=0.12+0.85*sstep(T.hotGas,T.hotGas+0.6,t);
   // condenser dumps heat into the room on "dumping"
@@ -547,7 +705,8 @@ function update(t){
   condHeat.mat.opacity=0.92*dumpOn;
   if(dumpOn>0){ for(let i=0;i<condHeat.n;i++){ const u=((i*0.618)+t*0.14)%1;
       const y0=lerp(-1.0,1.95,((i*37)%100)/100), z0=lerp(-0.55,0.55,((i*53)%100)/100);
-      const p=V3(1.32+u*1.35+Math.sin(t*2.2+i)*0.08, y0+u*0.85, z0+u*0.75+Math.cos(t*1.9+i*1.3)*0.07);
+      const sw=u*5.2+i*0.7;
+      const p=V3(1.32+u*1.35+Math.sin(sw+t*2.2)*0.13*u, y0+u*1.05, z0+u*0.75+Math.cos(sw*0.9+t*1.9)*0.11*u);
       condHeat.set(i,p,new THREE.Color(0xc22e06).lerp(new THREE.Color(0xf06818),u)); } condHeat.done(); }
   // capillary: gauge needle crashes, frost blooms at the outlet on "colder"
   gauge.scale.setScalar(Math.max(0.01,sstep(T.capillary-0.35,T.capillary+0.25,t)));
@@ -557,6 +716,10 @@ function update(t){
   frost.scale.setScalar(Math.max(0.01,coldOn*0.95*(1+0.08*Math.sin(t*6))));
   frostLight.intensity=10*coldOn*(1-sstep(T.evaporator,LE(6),t)*0.6);
   tubeMats.capillary.emissiveIntensity=0.35+0.8*coldOn;
+  const frostGrow=sstep(T.colder,T.absorbs+1.2,t);
+  if(V2.frostPatch){ V2.frostPatch.material.opacity=0.85*frostGrow;
+    const fs=0.55+0.45*frostGrow; V2.frostPatch.scale.set(fs,fs,1); }
+  if(V2.frostPatch2) V2.frostPatch2.material.opacity=0.55*coldOn*(1-frostGrow*0.4);
   frostSpark.mat.opacity=0.9*coldOn*(1-sstep(T.absorbs,LE(6)+0.5,t)*0.7);
   if(coldOn>0){ for(let i=0;i<frostSpark.n;i++){ const u=((i*0.377)+t*0.35)%1;
       const a=i*2.399, r=0.05+u*0.34;
@@ -568,23 +731,30 @@ function update(t){
   foodHeat.mat.opacity=0.97*stealOn*(1-sstep(T.forty,LE(7),t)*0.55);
   if(stealOn>0){ for(let i=0;i<foodHeat.n;i++){ const spot=foodSpots[i%foodSpots.length];
       const u=((i*0.541)+t*0.16)%1;
-      let p=V3(spot[0]+Math.sin(t*2.6+i*1.7)*0.09, spot[1]+u*0.85, spot[2]+Math.cos(t*2.2+i)*0.05);
+      const tw=u*7.0+i*1.7;
+      let p=V3(spot[0]+Math.sin(tw+t*2.6)*(0.05+u*0.09), spot[1]+u*0.85, spot[2]+Math.cos(tw*0.9+t*2.2)*(0.04+u*0.06));
       const target=V3(lerp(-0.7,0.7,((i*29)%100)/100),1.82,-0.48);
-      p.lerp(target,absorbU*u*0.85);
+      p.lerp(target,absorbU*Math.pow(u,1.4)*0.9);
       foodHeat.set(i,p,C_HOT.clone().lerp(C_ORANGE,u)); } foodHeat.done(); }
   // blue chilled air circulates the shelves from "chilled"
   const chillOn=sstep(T.chilled,T.chilled+0.7,t);
   tubeMats.evaporator.emissiveIntensity=0.35+0.85*sstep(T.evaporator,T.absorbs,t);
   fridgeLight.intensity=3.5+10*chillOn+5*payoff;
+  if(V2.ledGlow) V2.ledGlow.material.opacity=0.28+0.30*chillOn+0.06*Math.sin(t*2.3);
+  if(V2.drops) V2.drops.visible=chillOn>0.25||absorbU>0.4;
+  if(V2.milk) V2.milk.rotation.z=Math.sin(t*1.7)*0.008;
   chilledAir.mat.opacity=0.8*Math.max(chillOn,absorbU*0.55);
   if(chilledAir.mat.opacity>0){ for(let i=0;i<chilledAir.n;i++){
       const lvl=i%4, yBase=[1.52,0.82,0.08,-0.68][lvl];
       const a=t*(0.55+lvl*0.09)+i*2.399;
-      const p=V3(Math.cos(a)*0.72, yBase+Math.sin(t*1.4+i)*0.10, 0.08+Math.sin(a)*0.42);
+      const front=Math.sin(a)>0?1:0;
+      const p=V3(Math.cos(a)*0.72, yBase+Math.sin(t*1.4+i)*0.08-(front?((t*0.35+i*0.37)%0.5):0),
+        0.08+Math.sin(a)*0.42);
       chilledAir.set(i,p,C_CYAN.clone().lerp(C_BLUE,((i*31)%100)/100)); } chilledAir.done(); }
   // thermometer needle settles at/below 40 on "forty"
   const fortyU=sstep(T.forty,T.forty+0.8,t);
-  thermNeedle.rotation.z=lerp(-1.85,-4.23,fortyU)+Math.sin(t*3.1)*0.02*fortyU;
+  thermNeedle.rotation.z=lerp(-1.85,-4.23,fortyU)
+    +Math.sin(Math.max(0,t-T.forty)*7.5)*0.14*Math.exp(-Math.max(0,t-T.forty)*2.2)*fortyU;
   // whole loop glows once on "begins again"
   const loopPulse=Math.exp(-Math.max(0,t-T.begins-0.35)*1.6)*sstep(T.begins,T.begins+0.35,t);
   for(const k of Object.keys(tubeMats)) tubeMats[k].emissiveIntensity+=loopPulse*0.9;
@@ -653,11 +823,16 @@ function drawFrame(t){
   update(t);
   renderer.setRenderTarget(null); renderer.render(scene,camera);
   octx.globalAlpha=1;
-  try{ octx.filter='saturate(1.18) contrast(1.07)'; }catch(e){}
+  try{ octx.filter='saturate(1.24) contrast(1.14) brightness(0.99)'; }catch(e){}
   octx.drawImage(glc,0,0,W,H);
-  try{ octx.filter='none'; }catch(e){}
+  // soft bloom pass (screen blend, blurred) for LED/waves/metal highlights
+  try{ octx.globalCompositeOperation='screen'; octx.globalAlpha=0.075;
+    octx.filter='blur(14px) saturate(1.3) brightness(1.12)';
+    octx.drawImage(glc,0,0,W,H);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; octx.filter='none';
+  }catch(e){ octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
   { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
-    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(10,6,4,0.40)');
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(10,6,4,${0.36+0.20*(window.__pulse||0)})`);
     octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
   const fade=(1-sstep(0,0.35,t))+sstep(CFG.duration-0.55,CFG.duration,t);
   if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>How Does an Elevator Never Fall?</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block;background:#000}
+#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Elevator Never Fall — stills stage. One continuous scene, zero cuts.
+   ALL materials opaque (washing-machine lesson: no transparency).
+   Locked v4 style: top Anton CAPITAL captions white/black-outline/red-glow,
+   camera lands on named object on its word. Only number anywhere: 40%.
+   Timing estimated 156wpm until final MiniMax voice. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:0,width:1080,height:1920,voiceOffset:0.4};
+const RENDER=Q.has('render');
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+let LINES=[],SEQ=[];
+{ const r=await fetch('build/words.json'); const d=await r.json();
+  LINES=d.lines.map(l=>l.split(/\s+/)); let wi=0;
+  LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++]; if(s)SEQ.push({li,k,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});})); }
+CFG.duration=Math.ceil((SEQ.at(-1).t1+1.2)*2)/2;
+const FRAMES=Math.round(CFG.duration*CFG.fps);
+const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
+const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
+// lines: 0 hook,1 one cable,2 ropes/sheave,3 counterweight/40%,4 motor,5 seesaw,
+// 6 rescue,7 governor,8 flyweights,9 wedges/rails,10 grip,11 no electricity,12 payoff
+const T={ snapped:WT(0,4), freefall:WT(0,9), ropes:WT(2,2), sheave:WT(2,11),
+  counter:WT(3,6), forty:WT(3,15), motor:WT(4,2), seesaw:WT(5,10),
+  governor:WT(7,6), fly:WT(8,6), wedges:WT(9,9), rails:WT(9,13),
+  grip:WT(10,10), noelec:WT(11,0), payoff:WT(12,13) };
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.02; renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x14181d);
+scene.fog=new THREE.Fog(0x14181d,15,32);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.38; }
+const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,60);
+const out=document.getElementById('out'), octx=out.getContext('2d');
+let W=720,H=1280;
+function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
+  const rs=parseFloat(Q.get('rs')||'0.75');
+  renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);
+  out.width=W; out.height=H; }
+
+// ---------- textures (procedural, opaque) ----------
+function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+const concreteT=canvasTex(512,512,(g,w,h)=>{ g.fillStyle='#5b6066'; g.fillRect(0,0,w,h);
+  for(let i=0;i<9000;i++){ const v=70+((i*37)%46); g.fillStyle=`rgb(${v},${v+3},${v+7})`;
+    g.fillRect((i*173)%w,(i*271)%h,3,3); }
+  g.strokeStyle='rgba(30,34,40,0.55)'; g.lineWidth=3;
+  for(let i=0;i<=4;i++){ g.beginPath(); g.moveTo(0,i*128); g.lineTo(w,i*128); g.stroke();
+    g.beginPath(); g.moveTo(i*128,0); g.lineTo(i*128,h); g.stroke(); }
+  for(let i=0;i<26;i++){ g.strokeStyle=`rgba(38,42,48,${0.10+((i*13)%14)/100})`; g.lineWidth=2+(i%4);
+    const x=(i*197)%w; g.beginPath(); g.moveTo(x,0); g.lineTo(x+((i*41)%37)-18,h); g.stroke(); } });
+concreteT.repeat.set(3,3);
+const steelT=canvasTex(256,512,(g,w,h)=>{ g.fillStyle='#aeb6bd'; g.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){ const x=(i*173)%w;
+    g.strokeStyle=`rgba(${128+(i*37)%80},${136+(i*29)%80},${146+(i*41)%80},0.35)`;
+    g.beginPath(); g.moveTo(x,(i*271)%h); g.lineTo(x,((i*271)%h)+40+(i%70)); g.stroke(); }
+  const gr=g.createLinearGradient(0,0,w,0);
+  gr.addColorStop(0,'rgba(255,255,255,0.18)'); gr.addColorStop(0.5,'rgba(255,255,255,0)');
+  gr.addColorStop(1,'rgba(35,45,55,0.20)'); g.fillStyle=gr; g.fillRect(0,0,w,h); });
+const darkSteelT=canvasTex(256,256,(g,w,h)=>{ g.fillStyle='#3c4249'; g.fillRect(0,0,w,h);
+  for(let i=0;i<5000;i++){ const v=46+((i*37)%40); g.fillStyle=`rgb(${v},${v+4},${v+9})`;
+    g.fillRect((i*173)%w,(i*271)%h,2,2); } });
+const hazardT=canvasTex(256,64,(g,w,h)=>{ g.fillStyle='#d8a812'; g.fillRect(0,0,w,h);
+  g.fillStyle='#191b1e'; for(let x=-h;x<w+h;x+=64){ g.beginPath();
+    g.moveTo(x,h); g.lineTo(x+32,0); g.lineTo(x+64,0); g.lineTo(x+32,h); g.fill(); } });
+hazardT.repeat.set(4,1);
+const ropeT=canvasTex(128,128,(g,w,h)=>{ g.fillStyle='#767f88'; g.fillRect(0,0,w,h);
+  for(let i=-4;i<12;i++){ g.strokeStyle=i%2?'rgba(44,50,58,0.55)':'rgba(196,205,214,0.45)';
+    g.lineWidth=8; g.beginPath(); g.moveTo(i*16-32,h+8); g.lineTo(i*16+32,-8); g.stroke(); } });
+ropeT.repeat.set(2,26);
+const ropeTubeT=ropeT.clone(); ropeTubeT.needsUpdate=true; ropeTubeT.repeat.set(34,2);
+
+// ---------- materials (ALL opaque) ----------
+const std=(c,r=0.6,m=0.2,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
+const M={
+  concrete:std(0xffffff,0.95,0,{map:concreteT}),
+  concreteDark:std(0x8b9096,0.95,0,{map:concreteT}),
+  steel:std(0xb9c2ca,0.42,0.8,{map:steelT}),
+  steelDark:std(0xffffff,0.5,0.8,{map:darkSteelT}),
+  iron:std(0x2e3339,0.55,0.75),
+  rope:std(0xffffff,0.46,0.85,{map:ropeT}),
+  ropeTube:std(0xd8dee4,0.48,0.85,{map:ropeTubeT}),
+  doorSteel:std(0x87929b,0.62,0.55,{map:steelT,envMapIntensity:0.4}),
+  groove:std(0x14171b,0.6,0.6),
+  ropeHot:std(0xff3b1f,0.4,0.3,{emissive:0xff2200,emissiveIntensity:1.6}),
+  brass:std(0x8a6a34,0.48,0.85),
+  copper:std(0xb0662f,0.38,0.9),
+  orange:std(0xe8641c,0.55,0.25),
+  red:std(0xc22a1c,0.5,0.3),
+  amber:std(0xffb020,0.45,0.2,{emissive:0xcc7700,emissiveIntensity:0.55}),
+  cyan:std(0x18b7d8,0.45,0.2,{emissive:0x087a96,emissiveIntensity:0.5}),
+  cabinBody:std(0x8fa3b1,0.52,0.65,{map:steelT,envMapIntensity:0.5}),
+  cabinTrim:std(0x1d4e5e,0.5,0.5),
+  loadOff:std(0x39414a,0.7,0.3),
+  loadOn:std(0xff8c1a,0.5,0.2,{emissive:0xcc5500,emissiveIntensity:0.7}),
+  hazard:std(0xffffff,0.8,0.05,{map:hazardT}),
+  pit:std(0x23272d,0.95,0),
+  lamp:std(0xfff2cf,0.4,0,{emissive:0xffdf9e,emissiveIntensity:2.2}),
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
+  const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=24){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),mat);
+  m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+
+// ---------- lights ----------
+scene.add(new THREE.HemisphereLight(0xdfeaf2,0x2a241c,0.85));
+const sun=new THREE.DirectionalLight(0xfff1da,3.1);
+sun.position.set(4.5,7,6); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-6; sun.shadow.camera.right=6;
+sun.shadow.camera.top=7; sun.shadow.camera.bottom=-5; sun.shadow.bias=-0.0004;
+scene.add(sun);
+const fill=new THREE.PointLight(0xbfd9ea,26,18,1.8); fill.position.set(-3.5,1.5,5); scene.add(fill);
+const warm=new THREE.PointLight(0xffc37a,20,14,1.8); warm.position.set(2.8,3.4,3.2); scene.add(warm);
+const focusLight=new THREE.PointLight(0xffffff,0,9,1.9); scene.add(focusLight);
+const alarm=new THREE.PointLight(0xff2a18,0,10,1.8); alarm.position.set(-0.75,1.6,2.2); scene.add(alarm);
+
+// ---------- shaft / building cutaway ----------
+box(7.6,11.5,0.35,M.concrete,0.1,0.4,-1.45);                    // back wall
+box(0.4,11.5,2.6,M.concreteDark,-2.75,0.4,-0.2);                // left wall
+box(0.4,11.5,2.6,M.concreteDark,2.95,0.4,-0.2);                 // right wall
+box(7.6,0.4,2.9,M.concreteDark,0.1,4.55,-0.2);                  // machine-room slab
+box(7.6,0.35,2.9,M.pit,0.1,-3.55,-0.2);                         // pit floor
+for(const y of[-2.2,-0.55,1.1,2.75]){                           // floor slabs + edge lights
+  box(1.15,0.22,2.4,M.concreteDark,-2.35,y,-0.2);
+  box(1.15,0.22,2.4,M.concreteDark,2.55,y,-0.2);
+  box(1.15,0.05,0.08,M.lamp,-2.35,y-0.15,0.95);
+  box(1.15,0.05,0.08,M.lamp,2.55,y-0.15,0.95); }
+box(2.2,0.34,0.5,M.hazard,-0.75,-3.32,0.55);                    // pit hazard beam
+for(const x of[-1.95,0.45]){                                    // guide rails (T profile)
+  box(0.16,8.6,0.3,M.steelDark,x,0.35,-0.35);
+  box(0.34,8.6,0.1,M.iron,x,0.35,-0.52);
+  for(let i=0;i<9;i++) box(0.5,0.14,0.12,M.iron,x,-3.4+i*0.95,-0.62); }
+for(const x of[1.0,1.55]) box(0.1,8.2,0.18,M.steelDark,x,0.2,-0.55); // counterweight rails
+// wall lamps down the shaft
+for(let i=0;i<5;i++){ const y=3.6-i*1.7;
+  box(0.3,0.1,0.12,M.iron,-2.5,y,0.6); box(0.24,0.05,0.06,M.lamp,-2.5,y-0.06,0.64); }
+
+// ---------- cabin ----------
+const cabin=new THREE.Group(); cabin.position.set(-0.75,-0.25,0); scene.add(cabin);
+box(1.78,2.35,1.15,M.cabinBody,0,0,0,cabin,0.05);
+box(1.9,0.16,1.28,M.cabinTrim,0,1.25,0,cabin,0.03);             // top frame
+box(1.9,0.18,1.28,M.cabinTrim,0,-1.26,0,cabin,0.03);            // bottom frame
+box(0.82,1.95,0.07,M.doorSteel,-0.42,-0.08,0.6,cabin,0.02);     // doors: brushed steel, low specular
+box(0.82,1.95,0.07,M.doorSteel,0.42,-0.08,0.6,cabin,0.02);
+for(const sx of[-1,1]){                                          // recessed door panels + grooves
+  box(0.62,1.68,0.02,M.steelDark,sx*0.42,-0.08,0.645,cabin);
+  box(0.54,1.6,0.02,M.doorSteel,sx*0.42,-0.08,0.655,cabin);
+  for(const gx of[-0.18,0,0.18]) box(0.018,1.56,0.012,M.iron,sx*0.42+gx,-0.08,0.668,cabin); }
+box(0.035,1.95,0.09,M.iron,0,-0.08,0.61,cabin);
+box(1.7,0.34,0.06,M.cabinTrim,0,1.02,0.6,cabin);                // header panel
+sph(0.055,M.amber,-0.55,1.02,0.66,cabin); sph(0.055,M.cyan,0,1.02,0.66,cabin);
+sph(0.055,M.loadOff,0.55,1.02,0.66,cabin);
+for(const sx of[-1,1]){                                          // side guide shoes
+  box(0.22,0.3,0.4,M.iron,sx*1.02,0.95,-0.35,cabin);
+  box(0.22,0.3,0.4,M.iron,sx*1.02,-0.95,-0.35,cabin); }
+// load meter: 10 segments on cabin front, 4 light up = 40%
+const loadSegs=[];
+box(1.5,0.3,0.05,M.iron,0,-1.02,0.62,cabin);
+for(let i=0;i<10;i++) loadSegs.push(box(0.115,0.19,0.04,M.loadOff,-0.63+i*0.14,-1.02,0.66,cabin));
+// safety wedges under cabin, slide toward rails on cue
+const wedgeL=new THREE.Group(), wedgeR=new THREE.Group();
+for(const [grp,sx] of[[wedgeL,-1],[wedgeR,1]]){
+  grp.position.set(sx*0.92,-1.42,-0.35); cabin.add(grp);
+  const w=box(0.42,0.62,0.46,M.orange,0,0,0,grp,0.03); w.rotation.z=sx*0.42;
+  box(0.16,0.62,0.3,M.steelDark,sx*0.2,0.1,0,grp);
+  cyl(0.05,0.05,0.5,M.brass,-sx*0.25,0.32,0,grp).rotation.z=sx*1.1; }
+// lever on cabin top (governor rope pulls it)
+const lever=new THREE.Group(); lever.position.set(0.95,1.35,-0.2); cabin.add(lever);
+box(0.09,0.75,0.09,M.red,0,0.34,0,lever); sph(0.09,M.red,0,0.74,0,lever);
+cyl(0.11,0.11,0.16,M.iron,0,0,0,lever).rotation.x=Math.PI/2;
+
+// ---------- counterweight ----------
+const counter=new THREE.Group(); counter.position.set(1.28,0.55,-0.35); scene.add(counter);
+box(0.72,0.16,0.5,M.iron,0,1.05,0,counter);
+for(let i=0;i<7;i++) box(0.62,0.24,0.42,i%2?M.steelDark:M.iron,0,0.78-i*0.27,0,counter,0.02);
+box(0.72,0.16,0.5,M.orange,0,-1.18,0,counter);
+for(const sx of[-1,1]) box(0.08,2.3,0.08,M.steelDark,sx*0.36,0,0.18,counter);
+
+// ---------- traction sheave + motor ----------
+const sheave=new THREE.Group(); sheave.position.set(0.28,2.95,-0.35); scene.add(sheave);
+{ const back=cyl(0.6,0.6,0.08,M.steelDark,0,0,-0.15,sheave,48); back.rotation.x=Math.PI/2;
+  for(const fz of[-0.17,0.17]){ const flange=new THREE.Mesh(new THREE.TorusGeometry(0.695,0.02,10,64),M.steelDark);
+    flange.position.z=fz; flange.castShadow=true; sheave.add(flange); }
+  // three rope grooves: dark channel rings the ropes sit in (z matches rope runs)
+  for(let i=0;i<3;i++){ const gr=new THREE.Mesh(new THREE.TorusGeometry(0.645,0.034,12,64),M.groove);
+    gr.position.z=-0.14+i*0.07; sheave.add(gr);
+    const lip=new THREE.Mesh(new THREE.TorusGeometry(0.675,0.016,8,64),M.steelDark);
+    lip.position.z=-0.175+i*0.07; sheave.add(lip); }
+  for(let i=0;i<6;i++){ const a=i/6*Math.PI*2;                    // cast spokes, front plane
+    const spoke=box(0.1,0.56,0.09,M.iron,Math.sin(a)*0.34,Math.cos(a)*0.34,0.1,sheave,0.02);
+    spoke.rotation.z=-a; }
+  const hub=cyl(0.075,0.075,0.5,M.steelDark,0,0,0.02,sheave,24); hub.rotation.x=Math.PI/2;
+  const cap=cyl(0.045,0.045,0.06,M.brass,0,0,0.28,sheave,18); cap.rotation.x=Math.PI/2;
+  for(let i=0;i<6;i++){ const a=i/6*Math.PI*2;                    // hub bolts
+    const bolt=cyl(0.022,0.022,0.05,M.steel,Math.sin(a)*0.13,Math.cos(a)*0.13,0.16,sheave,10);
+    bolt.rotation.x=Math.PI/2; } }
+box(1.15,0.95,0.9,M.cabinTrim,0.28,2.95,-1.05,scene,0.06);      // motor body
+for(let i=0;i<6;i++) box(1.2,0.07,0.8,M.iron,0.28,2.6+i*0.14,-1.05); // cooling fins
+box(0.5,1.5,0.5,M.iron,-0.55,2.2,-0.6); box(0.5,1.5,0.5,M.iron,1.1,2.2,-0.6); // supports
+
+// ---------- ropes (intact + snapped hook state) ----------
+const ropeXs=[-1.0,-0.75,-0.5], cwXs=[1.08,1.28,1.48];
+const ropesIntact=new THREE.Group(); scene.add(ropesIntact);
+function ropeTube(pts,r=0.047,mat=M.ropeTube,parent=ropesIntact){
+  const curve=new THREE.CatmullRomCurve3(pts);
+  const m=new THREE.Mesh(new THREE.TubeGeometry(curve,72,r,10),mat);
+  m.castShadow=true; parent.add(m); return m; }
+ropeXs.forEach((x,i)=>{ const z=-0.49+i*0.07;
+  const pts=[V3(x,0.8,z),V3(x,2.1,z),V3(-0.52,2.72,z)];
+  for(let k=0;k<=6;k++){ const a=Math.PI-(k/6)*Math.PI;
+    pts.push(V3(0.28+Math.cos(a)*0.675,2.95+Math.sin(a)*0.675,z)); }
+  pts.push(V3(1.06,2.55,z),V3(cwXs[i],1.72,z));
+  ropeTube(pts); });
+const ropesSnapped=new THREE.Group(); ropesSnapped.visible=false; scene.add(ropesSnapped);
+ropeXs.forEach((x,i)=>{ const z=-0.49+i*0.07;
+  const pts=[]; for(let k=0;k<=6;k++){ const a=Math.PI-(k/6)*Math.PI;
+    pts.push(V3(0.28+Math.cos(a)*0.675,2.95+Math.sin(a)*0.675,z)); }
+  pts.push(V3(1.06,2.55,z),V3(cwXs[i],1.72,z));
+  ropeTube(pts,0.047,M.ropeTube,ropesSnapped);
+  // hot snapped stub hanging off the left tangent + frayed lower end on cabin
+  ropeTube([V3(-0.38,2.95,z),V3(-0.44,2.55,z),V3(-0.4,2.28,z)],0.047,M.ropeHot,ropesSnapped);
+  const low=ropeTube([V3(x,0.74,z),V3(x+0.06,1.3,z),V3(x+0.2,1.72,z)],0.047,M.ropeTube,ropesSnapped);
+  const fray=cyl(0.005,0.05,0.18,M.ropeHot,x+0.22,1.8,z,ropesSnapped,10); fray.rotation.z=-0.3; });
+const sparks=new THREE.Group(); sparks.visible=false; scene.add(sparks);
+for(let i=0;i<26;i++){ const s=box(0.05,0.05,0.05,i%3?M.amber:M.ropeHot,
+  -0.75+Math.sin(i*2.4)*0.55,1.85+Math.cos(i*1.7)*0.4,0.1,sparks); s.rotation.set(i,i*1.3,i*0.7); }
+
+// ---------- governor + flyweights ----------
+const governor=new THREE.Group(); governor.position.set(2.05,1.95,-0.2); scene.add(governor);
+box(0.55,0.8,0.4,M.cabinTrim,0,0,-0.35,governor,0.04);
+const govWheel=new THREE.Group(); governor.add(govWheel);
+{ const rim=new THREE.Mesh(new THREE.TorusGeometry(0.4,0.048,14,56),M.steelDark);
+  rim.castShadow=true; govWheel.add(rim);
+  const groove=new THREE.Mesh(new THREE.TorusGeometry(0.4,0.02,10,56),M.groove);
+  groove.position.z=0.045; govWheel.add(groove);
+  const lip=new THREE.Mesh(new THREE.TorusGeometry(0.4,0.014,8,56),M.brass);
+  lip.position.z=-0.05; govWheel.add(lip);
+  for(let i=0;i<5;i++){ const a=i/5*Math.PI*2;
+    const sp=box(0.05,0.36,0.055,M.steel,Math.sin(a)*0.2,Math.cos(a)*0.2,0,govWheel,0.015);
+    sp.rotation.z=-a; }
+  const hub=cyl(0.085,0.085,0.22,M.brass,0,0,0.02,govWheel,24); hub.rotation.x=Math.PI/2;
+  const axle=cyl(0.035,0.035,0.42,M.steelDark,0,0,-0.08,govWheel,14); axle.rotation.x=Math.PI/2;
+  for(let i=0;i<5;i++){ const a=i/5*Math.PI*2+0.3;
+    const bolt=cyl(0.018,0.018,0.04,M.iron,Math.sin(a)*0.055,Math.cos(a)*0.055,0.14,govWheel,8);
+    bolt.rotation.x=Math.PI/2; } }
+// mounting bracket arms from housing to axle
+for(const sy of[-1,1]){ const br=box(0.07,0.5,0.07,M.iron,0,sy*0.32,-0.22,governor);
+  br.rotation.x=0.5*sy; }
+const flyArms=[];
+for(let i=0;i<2;i++){ const arm=new THREE.Group(); arm.position.z=0.17;
+  arm.rotation.z=i*Math.PI; govWheel.add(arm);
+  const pivot=cyl(0.05,0.05,0.07,M.iron,0,0.1,0,arm,16); pivot.rotation.x=Math.PI/2;
+  sph(0.028,M.brass,0,0.1,0.045,arm);                              // pivot pin cap
+  const rod=cyl(0.024,0.03,0.44,M.steelDark,0,0.34,0,arm,12);      // tapered arm
+  const link=cyl(0.014,0.014,0.3,M.brass,0.07,0.24,-0.03,arm,8);   // linkage rod
+  link.rotation.z=0.32;
+  sph(0.032,M.iron,0,0.55,0,arm);                                  // ball joint
+  const ball=sph(0.088,M.steelDark,0,0.66,0,arm);                  // cast-iron weight
+  const band=new THREE.Mesh(new THREE.TorusGeometry(0.088,0.016,10,32),M.brass);
+  band.position.y=0.66; band.rotation.x=Math.PI/2; arm.add(band);
+  flyArms.push({arm,rod,ball,band,base:i*Math.PI}); }
+// governor rope: thin loop from wheel down toward cabin lever
+cyl(0.02,0.02,3.4,M.rope,1.68,0.25,-0.06,scene,8);
+cyl(0.02,0.02,3.4,M.rope,2.42,0.25,-0.06,scene,8);
+{ const pulley=cyl(0.22,0.22,0.1,M.iron,2.05,-1.5,-0.06,scene,32); pulley.rotation.x=Math.PI/2; }
+box(0.3,0.5,0.3,M.iron,2.05,-1.95,-0.06);
+
+// ---------- camera poses / cues ----------
+const POSE={
+  WIDE:   {p:V3(0.25,0.45,9.6), l:V3(0.1,0.25,0),    f:44},
+  HOOK:   {p:V3(-0.3,0.6,7.3),  l:V3(-0.42,0.4,0),   f:42},
+  ROPES:  {p:V3(0.15,2.55,6.2),l:V3(-0.5,2.25,-0.3), f:42},
+  SHEAVE: {p:V3(1.25,3.2,4.3),  l:V3(0.22,2.88,-0.35),f:42},
+  COUNTER:{p:V3(1.35,0.75,5.6), l:V3(1.28,0.5,-0.3), f:42},
+  FORTY:  {p:V3(-0.7,0.1,6.0),  l:V3(-0.72,-0.35,0.2),f:42},
+  SEESAW: {p:V3(0.3,0.9,10.2),  l:V3(0.15,0.45,0),   f:44},
+  GOV:    {p:V3(2.0,2.0,4.6),   l:V3(2.03,1.92,-0.15),f:42},
+  FLY:    {p:V3(2.02,1.98,3.6), l:V3(2.05,1.95,-0.1),f:41},
+  WEDGE:  {p:V3(-0.7,-1.35,6.6),l:V3(-0.75,-1.75,-0.2),f:42},
+  PAYOFF: {p:V3(0.2,0.5,9.8),   l:V3(0.08,0.3,0),    f:44},
+};
+const CUEDEF=[
+ [0,1,'HOOK','elevator'],[0,4,'HOOK','cable snapped'],[0,9,'HOOK','not free-fall'],
+ [1,6,'ROPES','one cable'],[2,2,'ROPES','steel ropes'],[2,11,'SHEAVE','traction sheave'],
+ [3,6,'COUNTER','counterweight'],[3,15,'FORTY','forty percent'],
+ [4,2,'SHEAVE','motor'],[5,10,'SEESAW','seesaw'],
+ [6,3,'GOV','real rescue'],[7,6,'GOV','governor'],
+ [8,6,'FLY','flyweights'],[8,10,'FLY','lock governor rope'],
+ [9,9,'WEDGE','steel wedges'],[9,13,'WEDGE','guide rails'],
+ [10,10,'WEDGE','wedges grip'],[11,0,'PAYOFF','no electricity'],
+ [12,13,'PAYOFF','falling box'],
+];
+const CUES=CUEDEF.map(([li,k,pose,name])=>({t:WT(li,k),pose,name}));
+window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
+const easeOutBack=u=>{const c=1.15;const back=1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);
+  const cubic=1-Math.pow(1-u,3); return cubic*0.72+back*0.28;};
+function camAt(t){
+  let i=-1; for(let j=0;j<CUES.length;j++) if(t>=CUES[j].t) i=j;
+  const cur=i>=0?POSE[CUES[i].pose]:POSE.WIDE;
+  const prev=i>0?POSE[CUES[i-1].pose]:POSE.WIDE;
+  const t0=i>=0?CUES[i].t:0;
+  const nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
+  const dur=i<=1?0.35:Math.max(0.35,Math.min(0.6,(nextT-t0)*0.45));
+  const u=clamp01((t-t0)/dur), e=easeOutBack(u);
+  const p=prev.p.clone().lerp(cur.p,e), l=prev.l.clone().lerp(cur.l,e);
+  const arc=Math.sin(clamp01(u)*Math.PI);
+  const dir=cur.p.clone().sub(prev.p); const side=V3(-dir.z,0,dir.x);
+  if(side.lengthSq()>0.001){ side.normalize(); p.addScaledVector(side,arc*Math.min(0.34,dir.length()*0.10)); }
+  p.y+=arc*0.10;
+  let f=lerp(prev.f,cur.f,clamp01(e)); f+=Math.sin(u*Math.PI)*2.6;
+  const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
+  p.z-=hold*0.16;
+  p.x+=Math.sin((t-t0)*0.85)*hold*0.10; p.y+=Math.sin((t-t0)*0.62+0.8)*hold*0.045;
+  p.x+=Math.sin(t*0.9)*0.022; p.y+=Math.sin(t*1.15+1.3)*0.016;
+  const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
+  const roll=Math.sin(clamp01(u)*Math.PI)*0.022*(dir.x>=0?1:-1)+Math.sin(t*0.55)*0.0035;
+  const hook=sstep(0.02,0.42,t)*(1-sstep(0.85,1.35,t));
+  p.z-=hook*0.65; f-=hook*2.2;
+  for(const mt of[T.snapped,T.forty,T.wedges,T.payoff]){ const dt=t-mt;
+    if(dt>0&&dt<0.55){ const amp=0.045*Math.exp(-dt*7);
+      p.x+=Math.sin(dt*55)*amp; p.y+=Math.cos(dt*47)*amp*0.7; } }
+  const loopU=sstep(CFG.duration-2.3,CFG.duration-0.12,t);
+  if(loopU>0){ p.lerp(POSE.WIDE.p,loopU); l.lerp(POSE.WIDE.l,loopU); f=lerp(f,POSE.WIDE.f,loopU); }
+  return {p,l,f,pulse,target:cur.l,roll};
+}
+// ---------- labels ----------
+const LABELS=[
+ {txt:'STEEL ROPES', t0:T.ropes, t1:LE(2), at:()=>V3(-0.75,2.15,-0.3), dx:-0.16,dy:-0.05},
+ {txt:'TRACTION SHEAVE', t0:T.sheave, t1:LE(2)+0.2, at:()=>V3(0.28,2.35,-0.2), dx:0,dy:0.1},
+ {txt:'COUNTERWEIGHT', t0:T.counter, t1:T.forty-0.2, at:()=>V3(1.28,0.55,-0.1), dx:0.05,dy:-0.17},
+ {txt:'40%', t0:T.forty, t1:LE(3)+0.5, at:()=>V3(-0.75,-1.27,0.66), dx:0.3,dy:-0.06,huge:true},
+ {txt:'BALANCED SEESAW', t0:T.seesaw, t1:LE(5)+0.3, at:()=>V3(0.28,2.95,-0.2), dx:0,dy:0.15,big:true},
+ {txt:'GOVERNOR', t0:T.governor, t1:LE(7)+0.2, at:()=>V3(2.05,1.95,0), dx:-0.1,dy:0.17},
+ {txt:'FLYWEIGHTS', t0:T.fly, t1:LE(8)+0.2, at:()=>V3(2.05,2.55,0), dx:-0.08,dy:0.1},
+ {txt:'STEEL WEDGES', t0:T.wedges, t1:T.rails+0.6, at:()=>V3(-1.67,-1.67,-0.2), dx:0.14,dy:-0.12},
+ {txt:'GUIDE RAILS', t0:T.rails, t1:LE(10)+0.3, at:()=>V3(0.45,-1.2,-0.3), dx:0.1,dy:-0.1},
+ {txt:'NO ELECTRICITY', t0:T.noelec, t1:LE(11)+0.4, at:()=>V3(-0.75,-0.25,0.6), dx:0,dy:0.2,big:true},
+];
+function project(v){ const p=v.clone().project(camera);
+  return [(p.x*0.5+0.5)*W, (-p.y*0.5+0.5)*H]; }
+// ---------- update ----------
+function update(t){
+  const c=camAt(t); camera.position.copy(c.p); camera.lookAt(c.l); camera.rotateZ(c.roll||0);
+  focusLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.0);
+  focusLight.intensity=c.pulse*22;
+  camera.fov=c.f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  window.__pulse=c.pulse;
+  // hook: cables snap, cabin drops a touch then holds (never free-falls)
+  const snapWin=t>=T.snapped&&t<LS(1);
+  ropesIntact.visible=!snapWin; ropesSnapped.visible=snapWin; sparks.visible=snapWin;
+  if(snapWin) sparks.rotation.z=Math.sin(t*22)*0.06;
+  alarm.intensity=snapWin?30*(0.6+0.4*Math.sin(t*26)):0;
+  const drop=sstep(T.snapped,T.snapped+0.32,t)*(1-sstep(LS(1),LS(1)+0.7,t));
+  // seesaw: cabin rises a little, counterweight sinks the same
+  const see=sstep(T.seesaw-1.6,T.seesaw+0.9,t)*(1-sstep(LS(6),LS(7),t));
+  const settle=Math.sin(Math.max(0,t-T.snapped)*16)*0.03*Math.exp(-Math.max(0,t-T.snapped)*3.2);
+  cabin.position.y=-0.25-drop*0.17+see*0.22+settle+Math.sin(t*0.8)*0.008;
+  counter.position.y=0.55+drop*0.05-see*0.22+Math.sin(t*0.8+1)*0.006;
+  sheave.rotation.z=-see*0.55+Math.sin(t*0.5)*0.01;
+  // load meter fills to 4/10 on "forty percent"
+  const loadU=sstep(T.forty,T.forty+0.7,t);
+  loadSegs.forEach((s,i)=>{ s.material=(i<4&&loadU>i/4)?M.loadOn:M.loadOff; });
+  // governor spins whenever cabin moves; faster before flyweights lock
+  const govSpeed=1.2+5.5*sstep(LS(8),T.fly,t)*(1-sstep(T.fly,T.fly+0.5,t));
+  govWheel.rotation.z=-(t*govSpeed)%(Math.PI*2);
+  const flyU=sstep(T.fly,T.fly+0.55,t);
+  for(const f of flyArms){ f.arm.rotation.z=f.base-flyU*0.22;
+    f.ball.position.y=0.66+flyU*0.24; f.band.position.y=0.66+flyU*0.24;
+    f.rod.scale.y=1+flyU*0.35; f.rod.position.y=0.34+flyU*0.08; }
+  // wedges drive into rails on their word, lever pulled
+  const wedgeU=sstep(T.wedges,T.wedges+0.6,t);
+  wedgeL.position.x=-0.92-wedgeU*0.16; wedgeR.position.x=0.92+wedgeU*0.16;
+  lever.rotation.z=-wedgeU*0.55;
+  sun.intensity=3.1+Math.sin(t*0.35)*0.2;
+}
+// ---------- captions + labels overlay (locked v4 style) ----------
+function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
+  let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
+  const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
+  const nxt=SEQ.find(s=>s.li===li+1);
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
+  const said=inLine.filter(s=>s.t0-0.05<=t);
+  return[li,said.length?said.at(-1).k:-1,true]; }
+function drawOverlay(t){
+  for(const L of LABELS){
+    const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
+    const [ax,ay]=project(L.at());
+    const s=Math.round(H*(L.huge?0.052:L.big?0.031:0.021));
+    octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
+    const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
+    let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;
+    px=Math.max(10,Math.min(W-pw-10,px)); py=Math.max(H*0.205,Math.min(H-ph-H*0.03,py));
+    octx.globalAlpha=a;
+    octx.strokeStyle='rgba(255,255,255,0.75)'; octx.lineWidth=Math.max(2,H*0.0016);
+    octx.beginPath(); octx.moveTo(ax,ay); octx.lineTo(px+pw/2,py+ph/2); octx.stroke();
+    octx.fillStyle=L.huge?'rgba(64,32,4,0.85)':'rgba(10,16,24,0.74)';
+    octx.beginPath(); octx.roundRect(px,py,pw,ph,ph/2); octx.fill();
+    octx.strokeStyle=L.huge?'#ffb020':L.big?'#ffffff':'rgba(140,220,245,0.9)';
+    octx.lineWidth=Math.max(2,H*(L.huge?0.0026:0.0018)); octx.stroke();
+    octx.fillStyle='#fff'; octx.textBaseline='middle'; octx.textAlign='center';
+    octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
+    octx.globalAlpha=1;
+  }
+  // hook flash on "snapped"
+  { const fl=t-T.snapped;
+    if(fl>=-0.02&&fl<1.15){ const a=sstep(-0.02,0.10,fl)*(1-sstep(0.88,1.15,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.078*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText("STILL WON'T FALL").width>W*0.94&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.42;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText("STILL WON'T FALL",W/2,H*0.66); octx.strokeText("STILL WON'T FALL",W/2,H*0.66);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText("STILL WON'T FALL",W/2,H*0.66);
+      octx.restore(); octx.textAlign='left'; } }
+  const [li,wi,show]=captionAt(t); if(!show||li<0) return;
+  const words=LINES[li]; const chunks=[]; let ci=0;
+  while(ci<words.length){ let n=Math.min(3,words.length-ci);
+    if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
+  const cur=chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1);
+  const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
+  const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
+  let size=Math.round(H*0.052);
+  const setFont=()=>{octx.font=`${size}px Anton,"Arial Narrow",sans-serif`;};
+  setFont();
+  const sp=()=>octx.measureText(' ').width*1.7;
+  let total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1);
+  while(total>W*0.90&&size>20){ size-=4; setFont();
+    total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1); }
+  octx.textBaseline='middle'; octx.lineJoin='round'; octx.miterLimit=2;
+  let x=W/2-total/2; const y=H*0.145;
+  chunkWords.forEach((wd,n)=>{
+    const k=cur[0]+n, active=(k===wi);
+    const wStart=(SEQ.find(s2=>s2.li===li&&s2.k===k)||{t0:t}).t0;
+    const scale=active?1.07+0.11*Math.exp(-Math.max(0,t-wStart)*9):1.0;
+    octx.save(); octx.translate(x+octx.measureText(wd).width/2,y); octx.scale(scale,scale);
+    octx.textAlign='center';
+    octx.shadowColor=active?'rgba(255,30,30,0.95)':'rgba(220,20,20,0.75)';
+    octx.shadowBlur=size*(active?0.42:0.30); octx.shadowOffsetX=size*0.045; octx.shadowOffsetY=size*0.045;
+    octx.strokeStyle='#000'; octx.lineWidth=size*0.20;
+    octx.strokeText(wd,0,0); octx.strokeText(wd,0,0);
+    octx.shadowColor='transparent'; octx.fillStyle='#fff'; octx.fillText(wd,0,0);
+    octx.restore(); octx.textAlign='left';
+    x+=octx.measureText(wd).width+sp(); });
+}
+const grainC=document.createElement('canvas');
+{ grainC.width=grainC.height=256; const g=grainC.getContext('2d');
+  const img=g.createImageData(256,256);
+  for(let i=0;i<img.data.length;i+=4){ const v=110+((i*2654435761)%90);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
+  g.putImageData(img,0,0); }
+function drawFrame(t){
+  update(t);
+  renderer.setRenderTarget(null); renderer.render(scene,camera);
+  octx.globalAlpha=1;
+  try{ octx.filter='saturate(1.16) contrast(1.14) brightness(0.99)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(6,8,12,${0.34+0.20*(window.__pulse||0)})`);
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
+  { const fi=Math.round(t*CFG.fps), ox=(fi*73)%256, oy=(fi*149)%256;
+    octx.globalAlpha=0.045; octx.globalCompositeOperation='overlay';
+    for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
+  const fade=(1-sstep(0,0.12,t));
+  if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
+  drawOverlay(t);
+}
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
+  try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
+setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
+window.__info={fps:CFG.fps,frames:FRAMES,width:CFG.width,height:CFG.height,
+  duration:CFG.duration,voiceOffset:CFG.voiceOffset,estimatedTiming:false};
+window.__frame=(i,type='image/jpeg',q=0.95)=>{drawFrame(i/CFG.fps);return out.toDataURL(type,q);};
+window.__ready=true;
+if(!RENDER){ let t0=parseFloat(Q.get('t')||'1');
+  const loop=now=>{drawFrame((t0+now/1000)%CFG.duration);requestAnimationFrame(loop);};
+  requestAnimationFrame(loop); }
+</script></body></html>

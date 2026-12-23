@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>How Does a Microwave Heat Food Without an Oven?</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block;background:#000}
+#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Microwave Water Heat — stills stage. One continuous scene, zero cuts.
+   ALL materials opaque (washing-machine lesson). Locked v4 captions.
+   Only number anywhere: 2.45 BILLION. Timing estimated 154wpm. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:0,width:1080,height:1920,voiceOffset:0.4};
+const RENDER=Q.has('render');
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+let LINES=[],SEQ=[];
+{ const r=await fetch('build/words.json'); const d=await r.json();
+  LINES=d.lines.map(l=>l.split(/\s+/)); let wi=0;
+  LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++]; if(s)SEQ.push({li,k,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});})); }
+CFG.duration=Math.ceil((SEQ.at(-1).t1+1.4)*2)/2;
+const FRAMES=Math.round(CFG.duration*CFG.fps);
+const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
+const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
+// 0 hook,1 water,2 magnetron,3 billion,4 bounce,5 molecule,6 twisting,7 heat,
+// 8 strength,9 outer/centre,10 spots,11 bite,12 plate,13 payoff
+const T={ insideout:WT(0,8), water:WT(1,3), magnetron:WT(2,5), billion:WT(3,7),
+  bounce:WT(4,1), molecule:WT(5,5), twisting:WT(6,4), heat:WT(7,9),
+  strength:WT(8,3), outer:WT(9,0), centre:WT(9,6), spots:WT(10,7),
+  bite:WT(11,4), plate:WT(12,2), payoff:WT(13,6) };
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.04; renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x1a2027);
+scene.fog=new THREE.Fog(0x1a2027,16,34);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.4; }
+const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,60);
+const out=document.getElementById('out'), octx=out.getContext('2d');
+let W=720,H=1280;
+function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
+  const rs=parseFloat(Q.get('rs')||'0.75');
+  renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);
+  out.width=W; out.height=H; }
+
+function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+const steelT=canvasTex(256,512,(g,w,h)=>{ g.fillStyle='#aeb6bd'; g.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){ const x=(i*173)%w;
+    g.strokeStyle=`rgba(${128+(i*37)%80},${136+(i*29)%80},${146+(i*41)%80},0.35)`;
+    g.beginPath(); g.moveTo(x,(i*271)%h); g.lineTo(x,((i*271)%h)+40+(i%70)); g.stroke(); } });
+const tileT=canvasTex(512,512,(g,w,h)=>{ g.fillStyle='#7d8b8f'; g.fillRect(0,0,w,h);
+  for(let y=0;y<8;y++)for(let x=0;x<4;x++){ const v=118+((x*31+y*17)%26);
+    g.fillStyle=`rgb(${v},${v+14},${v+18})`; g.fillRect(x*128+3,y*64+3,122,58); } });
+tileT.repeat.set(3,2);
+const woodT=canvasTex(512,256,(g,w,h)=>{ g.fillStyle='#7a5638'; g.fillRect(0,0,w,h);
+  for(let i=0;i<90;i++){ g.strokeStyle=`rgba(${90+(i*37)%60},${58+(i*29)%38},30,0.32)`;
+    g.lineWidth=2+(i%3); g.beginPath(); g.moveTo(0,(i*53)%h);
+    g.bezierCurveTo(w*0.3,(i*53)%h+8,w*0.7,(i*53)%h-8,w,(i*53)%h); g.stroke(); } });
+woodT.repeat.set(2,1);
+const meshT=canvasTex(256,256,(g,w,h)=>{ g.fillStyle='#23282e'; g.fillRect(0,0,w,h);
+  g.fillStyle='#454e57'; for(let y=0;y<32;y++)for(let x=0;x<32;x++)
+    g.fillRect(x*8+2,y*8+2,4,4); });
+meshT.repeat.set(3,2);
+
+const lasagnaT=canvasTex(512,384,(g,w,h)=>{
+  // irregular wavy layers, broken edges, sauce gloss, browned spots
+  const layers=['#d8b57e','#8a4630','#e2cc9c','#95503a','#dbba84','#83422c','#dfc08a'];
+  g.fillStyle='#7a3418'; g.fillRect(0,0,w,h);
+  layers.forEach((c,i)=>{ g.fillStyle=c; g.beginPath();
+    const y0=i*h/layers.length;
+    g.moveTo(0,y0+Math.sin(i*3.1)*7);
+    for(let x=0;x<=w;x+=32) g.lineTo(x,y0+Math.sin(x*0.02+i*2.7)*8+((x*13+i*7)%9)-4);
+    g.lineTo(w,y0+h/layers.length+10); g.lineTo(0,y0+h/layers.length+10);
+    g.closePath(); g.fill(); });
+  // pasta sheet edge lines slightly offset
+  for(let i=0;i<7;i++){ g.strokeStyle='rgba(255,240,200,0.5)'; g.lineWidth=3;
+    g.beginPath(); const y=i*h/7+6;
+    for(let x=0;x<=w;x+=24) g.lineTo(x,y+Math.sin(x*0.03+i)*5); g.stroke(); }
+  // sauce gloss streaks
+  for(let i=0;i<90;i++){ const x=(i*197)%w,y=(i*281)%h;
+    g.fillStyle='rgba(255,180,120,0.20)'; g.beginPath();
+    g.ellipse(x,y,14+(i%5)*7,2.5+(i%3),0.15,0,7); g.fill(); }
+  // browned cheese spots + crumbs + herbs
+  for(let i=0;i<260;i++){ const x=(i*311)%w,y=(i*173)%h;
+    g.fillStyle=i%4?'rgba(140,70,18,0.35)':'rgba(90,45,10,0.5)';
+    g.beginPath(); g.ellipse(x,y,3+(i%7),2+(i%4),(i%7)*0.4,0,7); g.fill(); }
+  for(let i=0;i<2200;i++){ const x=(i*197)%w,y=(i*281)%h;
+    g.fillStyle=i%5?'rgba(120,52,16,0.20)':'rgba(70,110,40,0.42)';
+    g.beginPath(); g.ellipse(x,y,2+(i%4),1+(i%3),(i%7)*0.4,0,7); g.fill(); }
+  // broken dark edges top/bottom
+  for(let i=0;i<300;i++){ const x=(i*173)%w;
+    g.fillStyle='rgba(80,38,12,0.55)';
+    g.fillRect(x,(i%2?0:h-8)+((i*7)%6),5+(i%9),3+(i%4)); } });
+const std=(c,r=0.6,m=0.2,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
+const M={
+  body:std(0x9aa6ae,0.42,0.8,{map:steelT}),
+  bodyDark:std(0x2c3238,0.55,0.6),
+  cavity:std(0xd8dde0,0.5,0.55,{map:steelT}),
+  mesh:std(0xffffff,0.6,0.5,{map:meshT}),
+  panel:std(0x1c2126,0.45,0.4),
+  button:std(0x39424b,0.5,0.4),
+  display:std(0x0d2b26,0.4,0.2,{emissive:0x0a5a44,emissiveIntensity:0.8}),
+  copper:std(0x9a6a42,0.42,0.85),
+  brass:std(0x9a7a3a,0.45,0.85),
+  iron:std(0x2e3339,0.55,0.75),
+  steel:std(0xb9c2ca,0.4,0.85),
+  tile:std(0xffffff,0.85,0.05,{map:tileT}),
+  wood:std(0xffffff,0.8,0.02,{map:woodT}),
+  ceramic:std(0xe8e2d4,0.35,0.05),
+  bowlTeal:std(0x146b76,0.28,0.08),
+  bowlRim:std(0xc65a33,0.4,0.05),
+  plateGrey:std(0x6f7f8c,0.46,0.2),
+  plateEdge:std(0x3f4c57,0.55,0.3),
+  cheese:std(0xe8c47a,0.6,0.02,{emissive:0x8a5204,emissiveIntensity:0.12}),
+  tomato:std(0xa83c26,0.55,0.02),
+  herb:std(0x3f7d3a,0.85,0.02),
+  soup:std(0xc96a34,0.5,0.02,{emissive:0x7a2e04,emissiveIntensity:0.16}),
+  soupHot:std(0xd84e26,0.5,0.02,{emissive:0xa01802,emissiveIntensity:0.45}),
+  wave:std(0x5fc6dd,0.45,0.1,{emissive:0x0891b2,emissiveIntensity:0.95}),
+  waveHot:std(0xe8b45a,0.45,0.1,{emissive:0xcc7700,emissiveIntensity:0.9}),
+  oxy:std(0xc94a3a,0.45,0.1,{emissive:0x8a0f0f,emissiveIntensity:0.3}),
+  hyd:std(0xf2f5f7,0.4,0.05),
+  plus:std(0xff8c1a,0.45,0.1,{emissive:0xcc5500,emissiveIntensity:0.7}),
+  minus:std(0x18b7d8,0.45,0.1,{emissive:0x087a96,emissiveIntensity:0.7}),
+  food:std(0xe0c090,0.85,0.02,{map:lasagnaT}),
+  foodHot:std(0xe2c8ae,0.82,0.02,{map:lasagnaT,emissive:0x9a2a04,emissiveIntensity:0.16}),
+  foodCold:std(0x9fc0cc,0.85,0.02,{map:lasagnaT}),
+  steam:std(0xa9c4d6,0.95,0,{emissive:0x6d8ea3,emissiveIntensity:0.16}),
+  lamp:std(0xfff2cf,0.4,0,{emissive:0xffdf9e,emissiveIntensity:2.2}),
+  green:std(0x3f7d3a,0.8,0.02),
+  red:std(0xc22a1c,0.5,0.3),
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
+  const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=28){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),mat);
+  m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+
+scene.add(new THREE.HemisphereLight(0xdfeaf2,0x2a241c,0.9));
+const sun=new THREE.DirectionalLight(0xfff1da,3.0);
+sun.position.set(4.5,7,6); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-6; sun.shadow.camera.right=6;
+sun.shadow.camera.top=7; sun.shadow.camera.bottom=-5; sun.shadow.bias=-0.0004;
+scene.add(sun);
+const fill=new THREE.PointLight(0xbfd9ea,24,18,1.8); fill.position.set(-3.5,1.5,5); scene.add(fill);
+const cavityLight=new THREE.PointLight(0xffd9a0,0,7,1.7); cavityLight.position.set(-0.4,0.9,0.6); scene.add(cavityLight);
+const focusLight=new THREE.PointLight(0xffffff,0,9,1.9); scene.add(focusLight);
+
+// ---------- kitchen ----------
+box(11,8,0.3,M.tile,0,1.2,-2.2);
+box(11,0.35,5,M.wood,0,-1.72,0.2);                       // counter
+box(11,3.4,0.3,M.wood,0,-3.85,2.2);                   // cabinet front low
+for(const x of[-3.4,3.6]){ box(1.7,1.15,0.5,M.wood,x,2.95,-1.9,scene,0.03); } // wall cabinets
+// plant + mug props
+cyl(0.22,0.17,0.34,M.red,3.15,-1.37,-0.7);
+for(let i=0;i<7;i++){ const leaf=sph(0.16,M.green,3.15+Math.sin(i*2.4)*0.2,-1.0+ (i%3)*0.13,-0.7+Math.cos(i*2.4)*0.16);
+  leaf.scale.y=1.5; }
+cyl(0.17,0.15,0.3,M.ceramic,-3.2,-1.4,-0.4);
+
+// ---------- microwave body (cavity open at front-left) ----------
+const mw=new THREE.Group(); mw.position.set(0,-0.1,0); scene.add(mw);
+// outer shell: top, bottom, left, back, right service bay
+box(4.3,0.22,2.5,M.body,0,1.42,0,mw,0.04);
+box(4.3,0.22,2.5,M.body,0,-1.42,0,mw,0.04);
+box(0.22,2.65,2.5,M.body,-2.05,0,0,mw,0.04);
+box(4.3,2.85,0.2,M.bodyDark,0,0,-1.2,mw);
+// cavity liner (left 2.9 wide)
+box(2.9,0.12,2.25,M.cavity,-0.55,1.26,-0.05,mw);
+box(2.9,0.12,2.25,M.cavity,-0.55,-1.26,-0.05,mw);
+box(0.12,2.5,2.25,M.cavity,-1.94,0,-0.05,mw);
+box(2.9,2.5,0.12,M.cavity,-0.55,0,-1.12,mw);
+box(0.14,2.5,2.25,M.cavity,0.88,0,-0.05,mw);            // cavity right wall (waveguide side)
+box(0.85,0.09,0.42,M.lamp,-0.55,1.18,0.45,mw);            // cavity lamp
+box(1.0,0.05,0.55,M.steel,-0.55,1.22,0.45,mw);
+for(let i=0;i<5;i++) box(0.04,0.06,1.15,M.bodyDark,-1.86,0.75-i*0.2,-0.15,mw); // left vents
+for(let i=0;i<4;i++) box(2.5,0.045,0.08,M.steel,-0.55,1.19,-0.85+i*0.5,mw);   // ceiling ribs
+box(0.62,0.42,0.05,std(0x6e6252,0.8,0.15),-0.55,0.5,-1.04,mw); // back mica cover muted grey-brown
+for(let i=0;i<4;i++) cyl(0.022,0.022,0.05,M.iron,-0.76+i*0.14,0.5,-1.0,mw,10).rotation.x=Math.PI/2;
+// waveguide cover plate on right wall
+box(0.05,0.7,0.9,M.brass,0.79,0.45,-0.1,mw);
+// control panel (right front)
+box(1.05,2.65,0.18,M.panel,1.6,0,1.18,mw,0.04);
+box(0.8,0.42,0.05,M.display,1.6,0.92,1.29,mw);
+for(let r=0;r<4;r++)for(let c=0;c<3;c++)
+  cyl(0.085,0.085,0.05,M.button,1.32+c*0.28,0.38-r*0.3,1.29,mw,18).rotation.x=Math.PI/2;
+cyl(0.24,0.24,0.09,M.steel,1.6,-1.02,1.3,mw,28).rotation.x=Math.PI/2; // dial
+box(0.05,0.16,0.05,M.red,1.6,-0.86,1.36,mw);
+// service side panel (slides away to reveal magnetron)
+const sidePanel=box(0.14,2.65,2.5,M.body,2.08,0,0,mw,0.04);
+const vents=[]; for(let i=0;i<6;i++) vents.push(box(0.04,0.07,1.7,M.bodyDark,2.16,0.8-i*0.28,0,mw)); // vents
+// feet
+for(const x of[-1.8,1.8])for(const z of[-0.95,0.95]) cyl(0.11,0.13,0.18,M.iron,x,-1.6,z,mw,16);
+
+// ---------- magnetron (behind right wall, revealed) ----------
+const magnetron=new THREE.Group(); magnetron.position.set(1.55,0.45,-0.1); mw.add(magnetron);
+box(0.75,0.85,0.85,M.iron,0,0,0,magnetron,0.05);
+for(let i=0;i<7;i++) box(0.85,0.06,0.95,M.steel,0,-0.36+i*0.12,0,magnetron); // cooling fins
+cyl(0.15,0.2,0.36,M.copper,0,0.6,0,magnetron,24);        // antenna cap up
+sph(0.1,M.steel,0,0.8,0,magnetron);
+for(const sx of[-0.18,0.18]) cyl(0.04,0.04,0.13,M.brass,sx,-0.63,0.2,magnetron,12);
+cyl(0.3,0.3,0.18,M.brass,0,-0.52,0,magnetron,24);
+const magGlow=sph(0.14,M.waveHot,0,0.8,0,magnetron); magGlow.visible=false;
+// waveguide tube from magnetron to cavity
+box(0.75,0.34,0.5,M.brass,1.12,0.45,-0.1,mw);
+
+// ---------- door (hinged left, mesh window opaque) ----------
+const door=new THREE.Group(); door.position.set(-2.02,0,1.28); mw.add(door);
+box(2.95,2.6,0.14,M.body,1.48,0,0,door,0.05);
+box(2.35,1.95,0.06,M.mesh,1.42,0,0.09,door);
+box(2.5,0.16,0.08,M.bodyDark,1.42,1.06,0.1,door);
+box(2.5,0.16,0.08,M.bodyDark,1.42,-1.06,0.1,door);
+const handle=cyl(0.055,0.055,1.7,M.steel,2.82,0,0.22,door,16);
+box(0.12,0.12,0.24,M.steel,2.82,0.85,0.1,door);
+box(0.12,0.12,0.24,M.steel,2.82,-0.85,0.1,door);
+
+// ---------- turntable + bowl ----------
+const table=new THREE.Group(); table.position.set(-0.55,-1.1,-0.05); mw.add(table);
+cyl(1.0,1.0,0.035,M.iron,0,0.045,0,table,40);            // shadow ring
+cyl(0.95,0.95,0.07,M.plateGrey,0,0.1,0,table,40);        // plate light grey (opaque)
+{ const edge=new THREE.Mesh(new THREE.TorusGeometry(0.93,0.035,10,48),M.plateEdge);
+  edge.rotation.x=Math.PI/2; edge.position.y=0.13; edge.castShadow=true; table.add(edge); }
+cyl(0.3,0.36,0.12,M.bodyDark,0,0.0,0,table,24);
+for(let i=0;i<3;i++){ const a=i/3*Math.PI*2;
+  sph(0.09,M.iron,Math.sin(a)*0.55,-0.02,Math.cos(a)*0.55,table); }
+const bowl=new THREE.Group(); bowl.position.set(0,0.14,0); table.add(bowl);
+{ const pts=[]; for(let i=0;i<=10;i++){ const u=i/10;
+    pts.push(new THREE.Vector2(0.16+Math.sin(u*1.45)*0.56,u*0.56)); }
+  const b=new THREE.Mesh(new THREE.LatheGeometry(pts,40),M.bowlTeal);
+  b.castShadow=true; b.receiveShadow=true; bowl.add(b);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(0.71,0.045,12,48),M.bowlRim);
+  rim.rotation.x=Math.PI/2; rim.position.y=0.56; rim.castShadow=true; bowl.add(rim);
+  const foot=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.04,10,32),M.bowlRim);
+  foot.rotation.x=Math.PI/2; foot.position.y=0.03; bowl.add(foot); }
+const soup=cyl(0.64,0.64,0.06,M.soup,0,0.5,0,bowl,40);
+const bubbles=[];
+for(let i=0;i<16;i++){ const a=i*2.4, r=0.12+(i%5)*0.1;
+  bubbles.push(sph(0.035+(i%3)*0.02,M.soupHot,Math.sin(a)*r,0.55,Math.cos(a)*r,bowl)); }
+// soup detail: carrot chunks, peas, herb flecks, oil gloss discs
+for(let i=0;i<14;i++){ const a=i*1.9, r=0.1+(i%4)*0.13;
+  const chunk=box(0.075,0.045,0.06,std(0xe07828,0.6,0.02),Math.sin(a)*r,0.545,Math.cos(a)*r,bowl,0.015);
+  chunk.rotation.y=i*1.4; }
+for(let i=0;i<18;i++){ const a=i*2.7+0.8, r=0.08+(i%5)*0.11;
+  sph(0.032,M.herb,Math.sin(a)*r,0.545,Math.cos(a)*r,bowl); }
+for(let i=0;i<20;i++){ const a=i*3.4, r=0.06+(i%6)*0.09;
+  const fleck=box(0.06,0.012,0.025,M.herb,Math.sin(a)*r,0.55,Math.cos(a)*r,bowl);
+  fleck.rotation.y=i*2.1; }
+for(let i=0;i<10;i++){ const a=i*2.3+1.2, r=0.12+(i%4)*0.12;
+  const oil=cyl(0.07+(i%3)*0.03,0.07+(i%3)*0.03,0.012,std(0xf0b050,0.25,0.1,{emissive:0x9a5a08,emissiveIntensity:0.35}),
+    Math.sin(a)*r,0.54,Math.cos(a)*r,bowl,20); }
+// steam wisps: small elongated curling puffs (opaque, shrink+fade by scale)
+const steam=[];
+for(let i=0;i<8;i++){ const g=new THREE.Group();
+  for(let k=0;k<5;k++){ const puff=sph(0.02-k*0.0025,M.steam,
+      Math.sin(k*2.2+i*1.7)*0.085,k*0.1,Math.cos(k*1.8+i)*0.04,g);
+    puff.scale.set(0.5,2.9,0.5); puff.rotation.z=Math.sin(k*2.2+i*1.7)*0.75; puff.castShadow=false; }
+  g.position.set(Math.sin(i*2.1)*0.3,0.6,Math.cos(i*1.7)*0.2);
+  bowl.add(g); steam.push(g); }
+
+// ---------- wave ribbons bouncing in cavity ----------
+const waves=new THREE.Group(); mw.add(waves);
+function waveRibbon(pts,mat=M.wave,r=0.015){
+  const curve=new THREE.CatmullRomCurve3(pts);
+  const m=new THREE.Mesh(new THREE.TubeGeometry(curve,64,r,8),mat);
+  waves.add(m); return m; }
+const waveList=[];
+for(let k=0;k<3;k++){ const y=0.7-k*0.55, pts=[];
+  for(let i=0;i<=28;i++){ const u=i/28;
+    pts.push(V3(-1.8+u*2.5, y+Math.sin(u*Math.PI*6+k*1.3)*0.12, -0.5+k*0.42)); }
+  waveList.push(waveRibbon(pts,k%2?M.waveHot:M.wave));
+}
+// bounce zigzag arrows (opaque cones + tubes)
+const bounceGrp=new THREE.Group(); mw.add(bounceGrp);
+{ const pts=[V3(0.75,0.7,0.55),V3(-1.8,0.15,0.55),V3(0.75,-0.45,0.55),V3(-1.8,-0.95,0.55)];
+  const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.05);
+  bounceGrp.add(new THREE.Mesh(new THREE.TubeGeometry(curve,64,0.019,8),M.waveHot));
+  for(const p of[pts[1],pts[2]]){ const cone=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.2,16),M.waveHot);
+    cone.position.copy(p); cone.rotation.z=p.x<0?-1.1:1.1; bounceGrp.add(cone); } }
+bounceGrp.visible=false;
+
+// ---------- water molecules above bowl ----------
+const mols=new THREE.Group(); mols.position.set(-0.55,0.35,0.15); mols.scale.setScalar(0.9); mw.add(mols);
+const molList=[];
+for(let i=0;i<12;i++){
+  const g=new THREE.Group();
+  const x=-0.85+(i%4)*0.57, y=0.55-Math.floor(i/4)*0.5, z=(i%3-1)*0.3;
+  g.position.set(x,y,z);
+  sph(0.17,M.oxy,0,0,0,g);
+  for(const sx of[-1,1]){ sph(0.095,M.hyd,sx*0.19,0.13,0,g);
+    const bond=cyl(0.035,0.035,0.24,M.steel,sx*0.1,0.07,0,g,10); bond.rotation.z=sx*0.98; }
+  // + / - end markers: plus = two bars, minus = one bar
+  box(0.13,0.04,0.04,M.plus,0,0.32,0.1,g); box(0.04,0.13,0.04,M.plus,0,0.32,0.1,g);
+  box(0.13,0.04,0.04,M.minus,0,-0.32,0.1,g);
+  mols.add(g); molList.push(g);
+}
+mols.visible=false;
+
+// ---------- thick food cross-section (outer vs centre) ----------
+const thick=new THREE.Group(); thick.position.set(-0.55,-0.35,0.55); mw.add(thick);
+box(1.7,1.25,0.55,M.foodHot,0,0,0,thick,0.14);           // outer ring block
+const thickMid=box(1.25,0.88,0.6,M.food,0,0,0.02,thick,0.12);
+const thickCore=box(0.72,0.5,0.64,M.foodCold,0,0,0.04,thick,0.1);
+// lasagna top: melted cheese sheet, browned spots, tomato bits, herbs, drips
+box(1.74,0.09,0.6,M.cheese,0,0.66,0,thick,0.04);
+for(let i=0;i<34;i++){ const x=-0.78+((i*37)%100)/100*1.56, z=-0.22+((i*53)%100)/100*0.44;
+  const spot=sph(0.045+(i%3)*0.02,i%4?M.tomato:M.bowlRim,x,0.71,z,thick);
+  spot.scale.y=0.4; }
+for(let i=0;i<26;i++){ const x=-0.8+((i*61)%100)/100*1.6, z=-0.24+((i*29)%100)/100*0.48;
+  const fleck=box(0.07,0.02,0.03,M.herb,x,0.72,z,thick); fleck.rotation.y=i*1.3; }
+for(let i=0;i<9;i++){ const x=-0.75+i*0.19;
+  const drip=sph(0.03+(i%3)*0.009,std(0xd9a85c,0.55,0.02),x,0.54-(i%5)*0.07,0.3,thick);
+  drip.scale.set(0.55,1.8+(i%4)*0.8,0.45); }
+thick.visible=false;
+
+// ---------- hot/cold checker on plate ----------
+const spotsGrp=new THREE.Group(); spotsGrp.position.set(-0.55,-0.9,0.18); mw.add(spotsGrp);
+for(let r=0;r<4;r++)for(let c=0;c<5;c++){
+  const hot=(r+c)%2===0;
+  const disc=cyl(0.23,0.23,0.045,hot?M.tomato:M.minus,-0.88+c*0.44,0,-0.62+r*0.42,spotsGrp,24);
+}
+spotsGrp.visible=false;
+// two bites
+const bites=new THREE.Group(); bites.position.set(-0.55,-0.75,0.75); mw.add(bites);
+box(0.62,0.5,0.55,M.foodHot,-0.55,0,0,bites,0.1);
+box(0.62,0.5,0.55,M.foodCold,0.55,0,0,bites,0.1);
+for(let i=0;i<6;i++){ const w=sph(0.03,M.steam,-0.55+Math.sin(i*2.2)*0.16,0.4+i*0.15,Math.cos(i*1.8)*0.08,bites);
+  w.scale.set(0.42,2.8,0.42); w.rotation.z=Math.sin(i*2.2)*0.4; w.castShadow=false; }
+bites.visible=false;
+
+// ---------- camera poses / cues ----------
+const POSE={
+  WIDE:  {p:V3(0,0.35,10.7),   l:V3(0,-0.15,0),     f:44},
+  HOOK:  {p:V3(-0.45,0.32,6.1),l:V3(-0.55,-0.32,0.1),f:42},
+  BOWL:  {p:V3(-0.5,0.55,5.4), l:V3(-0.55,-0.55,0), f:42},
+  MAG:   {p:V3(5.6,1.1,4.6),   l:V3(1.45,0.3,-0.1),f:42},
+  BILLION:{p:V3(-0.4,0.5,6.4), l:V3(-0.55,0.0,0),   f:42},
+  BOUNCE:{p:V3(-0.5,0.35,6.2), l:V3(-0.55,-0.1,0.2),f:42},
+  MOL:   {p:V3(-0.5,0.6,5.7),  l:V3(-0.55,0.2,0.1), f:41},
+  THICK: {p:V3(-0.5,0.15,5.6), l:V3(-0.55,-0.4,0.4),f:42},
+  SPOTS: {p:V3(-0.5,2.6,5.8),  l:V3(-0.55,-0.95,0.1),f:42},
+  BITE:  {p:V3(-0.5,0.0,5.2),  l:V3(-0.55,-0.8,0.6),f:42},
+  PLATE: {p:V3(-0.4,0.7,6.6),  l:V3(-0.55,-0.8,0),  f:42},
+  PAYOFF:{p:V3(0,0.35,10.7),   l:V3(0,-0.15,0),     f:44},
+};
+const CUEDEF=[
+ [0,1,'HOOK','microwave'],[0,7,'HOOK','inside out'],[1,3,'BOWL','water'],
+ [2,5,'MAG','magnetron'],[2,9,'BILLION','radio waves'],[3,6,'BILLION','billion'],
+ [4,1,'BOUNCE','bounce'],[5,5,'MOL','molecule'],[6,4,'MOL','twisting'],
+ [7,9,'MOL','heat'],[8,3,'THICK','strength'],[9,0,'THICK','outer'],
+ [9,6,'THICK','centre'],[10,7,'SPOTS','hot spots'],[11,4,'BITE','bite'],
+ [12,2,'PLATE','spinning plate'],[13,4,'PAYOFF','radio transmitter'],
+];
+const CUES=CUEDEF.map(([li,k,pose,name])=>({t:WT(li,k),pose,name}));
+window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
+const easeOutBack=u=>{const c=1.15;const back=1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);
+  const cubic=1-Math.pow(1-u,3); return cubic*0.72+back*0.28;};
+function camAt(t){
+  let i=-1; for(let j=0;j<CUES.length;j++) if(t>=CUES[j].t) i=j;
+  const cur=i>=0?POSE[CUES[i].pose]:POSE.WIDE;
+  const prev=i>0?POSE[CUES[i-1].pose]:POSE.WIDE;
+  const t0=i>=0?CUES[i].t:0;
+  const nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
+  const dur=i<=1?0.35:Math.max(0.35,Math.min(0.6,(nextT-t0)*0.45));
+  const u=clamp01((t-t0)/dur), e=easeOutBack(u);
+  const p=prev.p.clone().lerp(cur.p,e), l=prev.l.clone().lerp(cur.l,e);
+  const arc=Math.sin(clamp01(u)*Math.PI);
+  const dir=cur.p.clone().sub(prev.p); const side=V3(-dir.z,0,dir.x);
+  if(side.lengthSq()>0.001){ side.normalize(); p.addScaledVector(side,arc*Math.min(0.34,dir.length()*0.10)); }
+  p.y+=arc*0.10;
+  let f=lerp(prev.f,cur.f,clamp01(e)); f+=Math.sin(u*Math.PI)*2.6;
+  const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
+  p.z-=hold*0.16;
+  p.x+=Math.sin((t-t0)*0.85)*hold*0.10; p.y+=Math.sin((t-t0)*0.62+0.8)*hold*0.045;
+  p.x+=Math.sin(t*0.9)*0.022; p.y+=Math.sin(t*1.15+1.3)*0.016;
+  const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
+  const roll=Math.sin(clamp01(u)*Math.PI)*0.022*(dir.x>=0?1:-1)+Math.sin(t*0.55)*0.0035;
+  const hook=sstep(0.02,0.42,t)*(1-sstep(0.85,1.35,t));
+  p.z-=hook*0.65; f-=hook*2.2;
+  for(const mt of[T.insideout,T.billion,T.heat,T.payoff]){ const dt=t-mt;
+    if(dt>0&&dt<0.55){ const amp=0.045*Math.exp(-dt*7);
+      p.x+=Math.sin(dt*55)*amp; p.y+=Math.cos(dt*47)*amp*0.7; } }
+  const loopU=sstep(CFG.duration-3.0,CFG.duration-0.9,t);
+  if(loopU>0){ p.lerp(POSE.PAYOFF.p,loopU); l.lerp(POSE.PAYOFF.l,loopU); f=lerp(f,POSE.PAYOFF.f,loopU); }
+  return {p,l,f,pulse,target:cur.l,roll};
+}
+// ---------- labels ----------
+const LABELS=[
+ {txt:'MAGNETRON', t0:T.magnetron, t1:LE(2), at:()=>V3(1.55,0.85,0.3), dx:0.05,dy:-0.16},
+ {txt:'RADIO WAVES', t0:WT(2,9), t1:T.bounce-0.3, at:()=>V3(-0.9,0.75,0.2), dx:0,dy:0.14},
+ {txt:'2.45 BILLION', t0:T.billion, t1:LE(3)+0.6, at:()=>V3(-0.55,0.35,0.4), dx:0,dy:0.2,huge:true},
+ {txt:'WATER MOLECULE', t0:T.molecule, t1:T.heat-0.2, at:()=>V3(-0.55,1.15,0.3), dx:0,dy:0.1},
+ {txt:'HOT SPOT', t0:T.spots, t1:LE(10)+0.3, at:()=>V3(-1.43,-0.95,0.5), dx:-0.06,dy:-0.13},
+ {txt:'COLD SPOT', t0:T.spots+0.4, t1:LE(10)+0.3, at:()=>V3(0.33,-0.95,0.5), dx:0.06,dy:-0.13},
+ {txt:'TURNTABLE', t0:T.plate, t1:LE(12)+0.3, at:()=>V3(-0.55,-1.25,0.7), dx:0.18,dy:-0.05},
+];
+function project(v){ const p=v.clone().project(camera);
+  return [(p.x*0.5+0.5)*W, (-p.y*0.5+0.5)*H]; }
+// ---------- update ----------
+function update(t){
+  const c=camAt(t); camera.position.copy(c.p); camera.lookAt(c.l); camera.rotateZ(c.roll||0);
+  focusLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.0);
+  focusLight.intensity=c.pulse*22;
+  camera.fov=c.f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  window.__pulse=c.pulse;
+  // door: opens on hook, closes for payoff loop
+  const doorOpen=sstep(T.insideout-0.5,T.insideout+0.5,t)*(1-sstep(LS(13),LS(13)+0.9,t));
+  door.rotation.y=-doorOpen*1.85;
+  cavityLight.intensity=14*sstep(LS(2),T.magnetron,t)*(1-sstep(LS(13),LE(13),t));
+  // side panel slides out for magnetron reveal, back after billion
+  const panelOut=sstep(T.magnetron-0.7,T.magnetron+0.2,t)*(1-sstep(T.bounce-0.8,T.bounce,t));
+  sidePanel.position.x=2.08+panelOut*0.55; sidePanel.position.z=-panelOut*2.1;
+  vents.forEach(v=>{v.position.x=2.16+panelOut*0.55; v.position.z=-panelOut*2.1;});
+  magGlow.visible=panelOut>0.4;
+  if(magGlow.visible){ const s=1+Math.sin(t*14)*0.25; magGlow.scale.set(s,s,s); }
+  // waves appear with radio waves, strongest at billion/bounce, fade at payoff
+  const waveU=Math.max(0.5*sstep(T.insideout,T.insideout+0.6,t),sstep(WT(2,9)-0.3,WT(2,9)+0.4,t))*(1-sstep(LS(13),LE(13),t));
+  waves.visible=waveU>0.02;
+  waveList.forEach((w,i)=>{ w.position.x=Math.sin(t*9+i*1.7)*0.05;
+    w.position.y=Math.cos(t*11+i)*0.03; const s=0.6+0.4*waveU; if(w.geometry&&w.geometry.type==='TubeGeometry')w.scale.set(1,s,1); });
+  bounceGrp.visible=t>=T.bounce-0.2&&t<LS(5);
+  // turntable spins during plate beat (and slowly before)
+  const spin=sstep(T.plate-0.5,T.plate+1.2,t);
+  table.rotation.y=t*0.15+spin*Math.max(0,t-T.plate)*2.2;
+  soup.material=(t>=T.heat)?M.soupHot:M.soup;
+  bubbles.forEach((b,i)=>{ const s=1+Math.sin(t*6+i*1.9)*0.35*sstep(T.water,T.heat,t);
+    b.scale.set(s,s,s); });
+  steam.forEach((s,i)=>{ s.visible=t>=T.twisting;
+    const ph=((t*0.13+i/8)%1);
+    s.position.y=0.58+ph*1.25;
+    s.position.x=Math.sin(i*2.1)*0.28+Math.sin(t*1.1+i*2.1+ph*6)*0.17*ph;
+    s.position.z=Math.cos(i*1.7)*0.2+Math.cos(t*1.2+i)*0.05*ph;
+    const sc=(Math.sin(Math.min(1,ph*1.15)*Math.PI)*0.8+0.1)*0.6;
+    s.scale.set(sc,sc*(1+ph*0.7),sc); s.rotation.z=Math.sin(t*1.1+i*2.4)*0.5; });
+  // molecules: twist with flipping field, jostle + heat colour at heat beat
+  mols.visible=t>=T.molecule-0.3&&t<LS(8);
+  if(mols.visible){
+    const twist=sstep(T.twisting-0.4,T.twisting+0.4,t);
+    const jostle=sstep(T.heat-0.8,T.heat+0.3,t);
+    molList.forEach((g,i)=>{
+      g.rotation.z=Math.sin(t*(3+twist*7)+i*1.3)*(0.25+twist*0.75);
+      g.rotation.y=Math.cos(t*4+i)*0.4*twist;
+      g.position.x+=0; // base kept
+      const j=jostle*0.05;
+      g.position.y=(0.55-Math.floor(i/4)*0.5)+Math.sin(t*17+i*2.7)*j;
+      g.children[0].material=jostle>0.5?M.soupHot:M.oxy;
+    });
+  }
+  // thick food: outer hot first, centre warms by conduction
+  thick.visible=t>=T.strength-0.3&&t<LS(10);
+  if(thick.visible){
+    const coreU=sstep(T.centre,T.centre+1.6,t);
+    thickCore.material=coreU>0.95?M.foodHot:(coreU>0.35?M.food:M.foodCold);
+    thickMid.material=sstep(T.outer,T.outer+0.8,t)>0.5?M.foodHot:M.food;
+  }
+  spotsGrp.visible=t>=T.spots-0.4&&t<LS(11);
+  bites.visible=t>=T.bite-0.4&&t<T.plate-0.3;
+  sun.intensity=3.0+Math.sin(t*0.35)*0.2;
+}
+// ---------- captions + labels overlay (locked v4 style) ----------
+function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
+  let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
+  const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
+  const nxt=SEQ.find(s=>s.li===li+1);
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
+  const said=inLine.filter(s=>s.t0-0.05<=t);
+  return[li,said.length?said.at(-1).k:-1,true]; }
+function drawOverlay(t){
+  for(const L of LABELS){
+    const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
+    const [ax,ay]=project(L.at());
+    const s=Math.round(H*(L.huge?0.052:L.big?0.031:0.021));
+    octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
+    const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
+    let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;
+    px=Math.max(10,Math.min(W-pw-10,px)); py=Math.max(H*0.205,Math.min(H-ph-H*0.03,py));
+    octx.globalAlpha=a;
+    octx.strokeStyle='rgba(255,255,255,0.75)'; octx.lineWidth=Math.max(2,H*0.0016);
+    octx.beginPath(); octx.moveTo(ax,ay); octx.lineTo(px+pw/2,py+ph/2); octx.stroke();
+    octx.fillStyle=L.huge?'rgba(64,32,4,0.85)':'rgba(10,16,24,0.74)';
+    octx.beginPath(); octx.roundRect(px,py,pw,ph,ph/2); octx.fill();
+    octx.strokeStyle=L.huge?'#ffb020':'rgba(140,220,245,0.9)';
+    octx.lineWidth=Math.max(2,H*(L.huge?0.0026:0.0018)); octx.stroke();
+    octx.fillStyle='#fff'; octx.textBaseline='middle'; octx.textAlign='center';
+    octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
+    octx.globalAlpha=1;
+  }
+  { const fl=t-T.insideout;
+    if(fl>=-0.02&&fl<1.15){ const a=sstep(-0.02,0.10,fl)*(1-sstep(0.88,1.15,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.078*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText('IT SHAKES WATER').width>W*0.94&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.42;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText('IT SHAKES WATER',W/2,H*0.66); octx.strokeText('IT SHAKES WATER',W/2,H*0.66);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText('IT SHAKES WATER',W/2,H*0.66);
+      octx.restore(); octx.textAlign='left'; } }
+  const [li,wi,show]=captionAt(t); if(!show||li<0) return;
+  const words=LINES[li]; const chunks=[]; let ci=0;
+  while(ci<words.length){ let n=Math.min(3,words.length-ci);
+    if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
+  const cur=chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1);
+  const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
+  const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
+  let size=Math.round(H*0.048);
+  const setFont=()=>{octx.font=`${size}px Anton,"Arial Narrow",sans-serif`;};
+  setFont();
+  const sp=()=>octx.measureText(' ').width*1.7;
+  let total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1);
+  while(total>W*0.80&&size>20){ size-=4; setFont();
+    total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1); }
+  octx.textBaseline='middle'; octx.lineJoin='round'; octx.miterLimit=2;
+  let x=W/2-total/2; const y=H*0.145;
+  chunkWords.forEach((wd,n)=>{
+    const k=cur[0]+n, active=(k===wi);
+    const wStart=(SEQ.find(s2=>s2.li===li&&s2.k===k)||{t0:t}).t0;
+    const scale=active?1.07+0.11*Math.exp(-Math.max(0,t-wStart)*9):1.0;
+    octx.save(); octx.translate(x+octx.measureText(wd).width/2,y); octx.scale(scale,scale);
+    octx.textAlign='center';
+    octx.shadowColor=active?'rgba(255,30,30,0.95)':'rgba(220,20,20,0.75)';
+    octx.shadowBlur=size*(active?0.42:0.30); octx.shadowOffsetX=size*0.045; octx.shadowOffsetY=size*0.045;
+    octx.strokeStyle='#000'; octx.lineWidth=size*0.20;
+    octx.strokeText(wd,0,0); octx.strokeText(wd,0,0);
+    octx.shadowColor='transparent'; octx.fillStyle='#fff'; octx.fillText(wd,0,0);
+    octx.restore(); octx.textAlign='left';
+    x+=octx.measureText(wd).width+sp(); });
+}
+const grainC=document.createElement('canvas');
+{ grainC.width=grainC.height=256; const g=grainC.getContext('2d');
+  const img=g.createImageData(256,256);
+  for(let i=0;i<img.data.length;i+=4){ const v=110+((i*2654435761)%90);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
+  g.putImageData(img,0,0); }
+function drawFrame(t){
+  update(t);
+  renderer.setRenderTarget(null); renderer.render(scene,camera);
+  octx.globalAlpha=1;
+  try{ octx.filter='saturate(1.05) contrast(1.08) brightness(0.99)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(6,8,12,${0.34+0.20*(window.__pulse||0)})`);
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
+  { const fi=Math.round(t*CFG.fps), ox=(fi*73)%256, oy=(fi*149)%256;
+    octx.globalAlpha=0.045; octx.globalCompositeOperation='overlay';
+    for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
+  const fade=(1-sstep(0,0.12,t));
+  if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
+  drawOverlay(t);
+}
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
+  try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
+setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
+window.__info={fps:CFG.fps,frames:FRAMES,width:CFG.width,height:CFG.height,
+  duration:CFG.duration,voiceOffset:CFG.voiceOffset,estimatedTiming:true};
+window.__frame=(i,type='image/jpeg',q=0.95)=>{drawFrame(i/CFG.fps);return out.toDataURL(type,q);};
+window.__ready=true;
+if(!RENDER){ let t0=parseFloat(Q.get('t')||'1');
+  const loop=now=>{drawFrame((t0+now/1000)%CFG.duration);requestAnimationFrame(loop);};
+  requestAnimationFrame(loop); }
+</script></body></html>

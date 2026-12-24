@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>What's Inside a Padlock?</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block;background:#000}
+#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Padlock Pins — stills stage. One continuous scene, zero cuts.
+   ALL materials opaque, cutaway body. Locked v4 captions.
+   Only number anywhere: 100,000 KEYS. Timing estimated 156wpm. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:0,width:1080,height:1920,voiceOffset:0.4};
+const RENDER=Q.has('render');
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+let LINES=[],SEQ=[];
+{ const r=await fetch('build/words.json'); const d=await r.json();
+  LINES=d.lines.map(l=>l.split(/\s+/)); let wi=0;
+  LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++]; if(s)SEQ.push({li,k,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});})); }
+CFG.duration=Math.ceil((SEQ.at(-1).t1+1.4)*2)/2;
+const FRAMES=Math.round(CFG.duration*CFG.fps);
+const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
+const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
+// lines:0 hook,1 number,2 know yours,3 plug,4 stacks,5 two pins,6 shear,
+// 7 cannot turn,8 key code,9 slide in,10 gaps align,11 plug turns,
+// 12 cam balls,13 shackle pops,14 payoff
+const T={ thief:WT(0,12), hundred:WT(1,5), know:WT(2,4), plug:WT(3,4),
+  stacks:WT(4,2), keypin:WT(5,6), driverpin:WT(5,9), shear:WT(6,10),
+  cannot:WT(7,3), code:WT(8,4), slide:WT(9,0), gaps:WT(10,5),
+  align:WT(10,8), turns:WT(11,6), balls:WT(12,5), pops:WT(13,2),
+  payoff:WT(14,8) };
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.06; renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x1d2733);
+scene.fog=new THREE.Fog(0x1d2733,18,38);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.5; }
+const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,60);
+const out=document.getElementById('out'), octx=out.getContext('2d');
+let W=720,H=1280;
+function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
+  const rs=parseFloat(Q.get('rs')||'0.75');
+  renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);
+  out.width=W; out.height=H; }
+function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+const wallT=canvasTex(512,512,(g,w,h)=>{ g.fillStyle='#33424f'; g.fillRect(0,0,w,h);
+  for(let y=0;y<6;y++)for(let x=0;x<3;x++){ const v=58+((x*29+y*17)%18);
+    g.fillStyle=`rgb(${v},${v+14},${v+24})`; g.fillRect(x*172+4,y*86+4,164,78); } });
+wallT.repeat.set(3,2.6);
+const floorT=canvasTex(512,512,(g,w,h)=>{ g.fillStyle='#3d3833'; g.fillRect(0,0,w,h);
+  for(let y=0;y<4;y++)for(let x=0;x<4;x++){ const v=66+((x*23+y*41)%16);
+    g.fillStyle=`rgb(${v+10},${v+2},${v-8})`; g.fillRect(x*128+4,y*128+4,120,120); } });
+floorT.repeat.set(3,3);
+const std=(c,r=0.6,m=0.1,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
+const M={
+  brass:std(0xc9973f,0.34,0.85), brassDark:std(0x9a7226,0.42,0.85),
+  brassCut:std(0xe8c47a,0.5,0.7),
+  chrome:std(0xd6dde2,0.18,0.95), steel:std(0x9aa6ae,0.36,0.9),
+  steelDark:std(0x5c686f,0.45,0.85),
+  plug:std(0xb8c2c9,0.3,0.9), plugFace:std(0x8d9aa3,0.38,0.9),
+  housing:std(0x6e5a33,0.55,0.6),
+  keyPin:std(0xffd23e,0.35,0.4,{emissive:0x8a6204,emissiveIntensity:0.35}),
+  driverPin:std(0xf2762a,0.35,0.4,{emissive:0x7a2e04,emissiveIntensity:0.35}),
+  spring:std(0xc9d4da,0.3,0.95),
+  shear:std(0xff2a2a,0.4,0.1,{emissive:0xff1a1a,emissiveIntensity:1.4}),
+  alignGlow:std(0x2ee66b,0.4,0.1,{emissive:0x12b84a,emissiveIntensity:1.2}),
+  key:std(0xe3b34c,0.28,0.92), keyDark:std(0xb8892f,0.4,0.9),
+  ball:std(0xe8eef2,0.15,0.98),
+  wall:std(0xffffff,0.88,0.03,{map:wallT}),
+  floor:std(0xffffff,0.9,0.03,{map:floorT}),
+  chain:std(0x7d8a92,0.4,0.9),
+  dark:std(0x161e26,0.75,0.2),
+  recess:std(0x2c343c,0.7,0.3),
+  gloss:std(0xffffff,0.1,0.1,{emissive:0xdff4ff,emissiveIntensity:0.5}),
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
+  const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=28){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,26,20),mat);
+  m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+function tube(points,radius,mat,parent=scene,seg=90){
+  const curve=new THREE.CatmullRomCurve3(points);
+  const m=new THREE.Mesh(new THREE.TubeGeometry(curve,seg,radius,16,false),mat);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return {mesh:m,curve}; }
+
+scene.add(new THREE.HemisphereLight(0xdfeaf4,0x2c2620,0.95));
+const sun=new THREE.DirectionalLight(0xfff1da,3.1);
+sun.position.set(4.5,7,6.5); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-6; sun.shadow.camera.right=6;
+sun.shadow.camera.top=7; sun.shadow.camera.bottom=-5; sun.shadow.bias=-0.0004;
+scene.add(sun);
+const fill=new THREE.PointLight(0xbfd9ea,22,18,1.8); fill.position.set(-3.5,1.5,5); scene.add(fill);
+const focusLight=new THREE.PointLight(0xffffff,0,9,1.9); scene.add(focusLight);
+
+// ---------- set: garage wall, floor, chain ----------
+const wall=box(16,11,0.3,M.wall,0,1.2,-2.6); wall.castShadow=false;
+const floor=box(16,0.3,10,M.floor,0,-3.35,1.2); floor.castShadow=false;
+// chain links across top through shackle
+const chainGrp=new THREE.Group(); chainGrp.visible=false; scene.add(chainGrp);
+for(let i=0;i<13;i++){ const x=-3.6+i*0.6;
+  const link=new THREE.Mesh(new THREE.TorusGeometry(0.23,0.07,12,26),M.chain);
+  link.position.set(x,2.95-Math.abs(i-6)*0.04,-0.55);
+  link.rotation.y=(i%2)?Math.PI/2:0.15; link.rotation.z=(i%2)?0.2:0;
+  link.castShadow=true; chainGrp.add(link); }
+
+// ---------- padlock ----------
+const lock=new THREE.Group(); lock.position.set(0,-0.25,0); scene.add(lock);
+// body: back slab + front frame with cut window (opaque cutaway)
+box(3.5,3.3,0.55,M.brassDark,0,-0.35,-0.42,lock,0.16);           // back
+box(3.5,0.62,0.5,M.brass,0,1.02,0.18,lock,0.1);                  // top rail
+box(3.5,0.55,0.5,M.brass,0,-1.78,0.18,lock,0.1);                 // bottom rail
+box(0.5,2.3,0.5,M.brass,-1.5,-0.38,0.18,lock,0.08);              // left stile
+box(0.5,2.3,0.5,M.brass,1.5,-0.38,0.18,lock,0.08);               // right stile
+// cut edge rims (pale) around window
+box(2.56,0.09,0.54,M.brassCut,0,0.74,0.18,lock);
+box(2.56,0.09,0.54,M.brassCut,0,-1.48,0.18,lock);
+box(0.09,2.3,0.54,M.brassCut,-1.26,-0.38,0.18,lock);
+box(0.09,2.3,0.54,M.brassCut,1.26,-0.38,0.18,lock);
+// recess panel inside
+box(2.5,2.2,0.12,M.recess,0,-0.38,-0.1,lock);
+// corner rivets
+for(const [x,y] of [[-1.5,1.02],[1.5,1.02],[-1.5,-1.78],[1.5,-1.78]])
+  { const r=sph(0.11,M.chrome,x,y,0.46,lock); r.scale.z=0.55; }
+// brand-free engraved plate strip on top rail (no text)
+box(1.5,0.16,0.06,M.brassDark,0,1.02,0.45,lock,0.03);
+
+// shackle: U tube, legs into body, notches, balls
+const shackle=new THREE.Group(); lock.add(shackle);
+const shacklePts=[];
+for(let i=0;i<=24;i++){ const a=Math.PI-(i/24)*Math.PI;
+  shacklePts.push(V3(Math.cos(a)*1.05,1.55+Math.sin(a)*1.15,0)); }
+tube([V3(-1.05,0.35,0),V3(-1.05,1.55,0),...shacklePts.slice(1,-1),V3(1.05,1.55,0),V3(1.05,0.35,0)],0.21,M.chrome,shackle,80);
+// notch rings on legs
+for(const sx of[-1.05,1.05]){ const n=new THREE.Mesh(new THREE.TorusGeometry(0.215,0.045,10,24),M.steelDark);
+  n.position.set(sx,0.72,0); n.rotation.x=Math.PI/2; shackle.add(n); }
+// shackle holes collars on body top
+for(const sx of[-1.05,1.05]) cyl(0.30,0.34,0.22,M.brassDark,sx,1.38,0,lock);
+// steel balls beside legs (in body, visible in window top corners)
+for(const sx of[-0.90,0.90]){ const sock=cyl(0.185,0.185,0.08,M.steelDark,sx,0.52,0.34,lock);
+  sock.rotation.x=Math.PI/2; }
+const ballL=sph(0.165,M.ball,-0.90,0.52,0.46,lock);
+const ballR=sph(0.165,M.ball,0.90,0.52,0.46,lock);
+// cam: lobed disc between balls, lobes hold balls out into shackle notches
+const camGrp=new THREE.Group(); camGrp.position.set(0,0.52,0.46); lock.add(camGrp);
+const camDisc=cyl(0.25,0.25,0.16,M.steelDark,0,0,0,camGrp,36); camDisc.rotation.x=Math.PI/2;
+for(const sx of[-0.30,0.30]){ const lobe=box(0.22,0.18,0.14,M.steelDark,sx*0.93,0,0,camGrp,0.08); }
+const camBolt=cyl(0.09,0.09,0.22,M.chrome,0,0,0.02,camGrp,6); camBolt.rotation.x=Math.PI/2;
+sph(0.05,M.brassCut,0,0.17,0.11,camGrp); // timing dot shows rotation
+
+// plug: vertical cylinder profile in window right-of-centre
+const plugGrp=new THREE.Group(); plugGrp.position.set(0.50,-0.55,0.02); lock.add(plugGrp);
+const plugBody=cyl(0.55,0.55,2.02,M.plug,0,0,-0.04,plugGrp,48);
+plugBody.scale.z=0.72;
+// curved shading shells on the cylinder: bright highlight band left-of-centre,
+// soft shade wrapping the right edge, so the plug reads round, not a panel
+function plugShell(thetaStart,thetaLen,mat){
+  const g=new THREE.CylinderGeometry(0.557,0.557,1.96,32,1,true,thetaStart,thetaLen);
+  const m=new THREE.Mesh(g,mat); m.position.set(0,0,-0.04); m.scale.z=0.72;
+  m.castShadow=false; m.receiveShadow=true; plugGrp.add(m); return m; }
+// three.js cylinder: x=r*sin(theta), z=r*cos(theta); front (+z) is theta 0
+plugShell(-0.62,0.38,std(0xf2f7fa,0.14,0.92));           // curved highlight, left of centre
+plugShell(0.55,0.80,std(0x84939d,0.42,0.88));            // right wrap shade
+plugShell(-1.30,0.42,std(0x8b9aa4,0.36,0.9));            // left edge falloff
+for(const cy of[0.94,-0.94]){ const cap=cyl(0.53,0.53,0.11,M.steelDark,0,cy,-0.04,plugGrp,48);
+  cap.scale.z=0.72;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.555,0.03,10,48),M.chrome);
+  ring.position.set(0,cy>0?0.88:-0.88,-0.04); ring.rotation.x=Math.PI/2;
+  ring.scale.y=0.72; ring.castShadow=true; plugGrp.add(ring); }
+// keyway slot (dark) recessed on plug front right side, narrow
+box(0.12,1.78,0.05,std(0x4a565f,0.6,0.5),0.36,-0.02,0.36,plugGrp,0.04);
+// housing block left of plug holding pin chambers
+box(1.02,2.15,0.36,M.housing,-0.80,-0.55,0.04,lock,0.06);
+box(0.08,2.15,0.40,M.brassDark,-0.26,-0.55,0.06,lock,0.03); // body side of boundary
+// shear line: vertical red line at plug left boundary
+const SHEAR_X=-0.10; // lock-local x of plug/body boundary
+const shearLine=box(0.05,2.0,0.06,M.shear,SHEAR_X,-0.55,0.60,lock);
+const alignLine=box(0.05,2.0,0.06,M.alignGlow,SHEAR_X,-0.55,0.62,lock);
+alignLine.visible=false;
+
+// pin stacks: 5 horizontal stacks, spring | driver | key pin -> key blade
+const STACK_Y=[-1.28,-0.92,-0.56,-0.20,0.16];
+const KEYPIN_LEN=[0.62,0.44,0.72,0.52,0.38];   // varied lengths = code
+// chamber grooves: dark slots with metal rims, housing side + plug side
+STACK_Y.forEach(y=>{
+  box(1.02,0.27,0.06,M.dark,-0.80,y,0.24,lock,0.10);
+  box(0.98,0.045,0.07,M.steel,-0.80,y+0.155,0.24,lock);
+  box(0.98,0.045,0.07,M.steelDark,-0.80,y-0.155,0.24,lock);
+  box(0.66,0.20,0.05,std(0x39434b,0.6,0.5),-0.13,y+0.55,0.36,plugGrp,0.09);
+  box(0.66,0.03,0.06,M.steelDark,-0.13,y+0.55-0.115,0.36,plugGrp);
+});
+const stacks=[];
+STACK_Y.forEach((y,i)=>{
+  const grp=new THREE.Group(); grp.position.set(0,y,0.46); lock.add(grp);
+  // chamber tube guide
+  const guide=cyl(0.13,0.13,1.15,M.steelDark,-0.72,0,-0.06,grp,20);
+  guide.rotation.z=Math.PI/2; guide.visible=false;
+  // spring: helix tube, unit length scaled in update
+  const pts=[]; for(let k=0;k<=110;k++){ const u=k/110,a=u*Math.PI*15;
+    pts.push(V3(u,Math.cos(a)*0.088,Math.sin(a)*0.088)); }
+  const spring=tube(pts,0.042,M.spring,grp,220).mesh;
+  spring.position.set(-1.22,0,0);
+  // driver pin (orange) and key pin (yellow): horizontal cylinders
+  const driver=cyl(0.105,0.105,0.44,M.driverPin,0,0,0,grp,20); driver.rotation.z=Math.PI/2;
+  const keypin=cyl(0.105,0.105,KEYPIN_LEN[i],M.keyPin,0,0,0,grp,20); keypin.rotation.z=Math.PI/2;
+  const tip=sph(0.09,M.keyPin,0,0,0,grp); tip.scale.x=0.55; tip.visible=false;
+  stacks.push({grp,spring,driver,keypin,tip,y,len:KEYPIN_LEN[i]});
+});
+// depth tick marks beside stacks (number beat) - small lines, no numerals
+const ticks=new THREE.Group(); lock.add(ticks);
+STACK_Y.forEach(y=>{ for(let k=0;k<4;k++)
+  box(0.16,0.025,0.03,M.gloss,-1.32+k*0.0,y+0.16,0.3,ticks); });
+ticks.visible=false;
+
+// key: blade vertical with bitting steps on left edge, bow below
+const keyGrp=new THREE.Group(); lock.add(keyGrp);
+{ // blade with big bitting steps; each step face aligns under its pin tip
+  const s=new THREE.Shape();
+  const tips=KEYPIN_LEN.map(l=>SHEAR_X+l);       // aligned pin-tip x per stack
+  const BX=0.10;                                  // blade group x offset
+  s.moveTo(0.62,-1.55); s.lineTo(0.62,0.38); s.lineTo(0.44,0.58);
+  STACK_Y.slice().reverse().forEach((y,ri)=>{
+    const i=4-ri, d=tips[i]-BX;
+    s.lineTo(d,y+0.55+0.17); s.lineTo(d,y+0.55-0.17);
+  });
+  s.lineTo(0.30,-1.55); s.closePath();
+  const geo=new THREE.ExtrudeGeometry(s,{depth:0.12,bevelEnabled:true,bevelThickness:0.02,bevelSize:0.02,bevelSegments:2});
+  const blade=new THREE.Mesh(geo,M.key); blade.position.set(BX,-0.55,0.34);
+  blade.castShadow=true; keyGrp.add(blade);
+  // groove line down blade + bow below
+  box(0.07,1.85,0.04,M.keyDark,0.60,-0.62,0.49,keyGrp,0.02);
+  box(0.36,0.44,0.16,M.key,0.46,-2.30,0.40,keyGrp,0.06);
+  const bow=new THREE.Mesh(new THREE.TorusGeometry(0.38,0.13,14,36),M.key);
+  bow.position.set(0.46,-2.84,0.40); bow.castShadow=true; keyGrp.add(bow);
+  const bowIn=new THREE.Mesh(new THREE.TorusGeometry(0.38,0.045,10,36),M.keyDark);
+  bowIn.position.set(0.46,-2.84,0.50); keyGrp.add(bowIn);
+}
+// spare wrong key silhouette? no - keep clean.
+
+// ---------- camera ----------
+const POSE={
+  WIDE:{p:V3(0.4,0.15,10.6),l:V3(0,-0.15,0),f:44},
+  HOOK:{p:V3(0.9,0.5,8.6),l:V3(0,0.1,0),f:44},
+  NUMBER:{p:V3(-0.5,-0.3,7.6),l:V3(-0.35,-0.55,0),f:44},
+  PLUG:{p:V3(1.7,-0.2,6.9),l:V3(0.35,-0.5,0),f:44},
+  STACKS:{p:V3(-1.9,-0.1,6.7),l:V3(-0.55,-0.55,0),f:44},
+  SHEAR:{p:V3(-0.7,0.15,5.9),l:V3(-0.15,-0.55,0),f:44},
+  KEY:{p:V3(2.0,-1.2,9.4),l:V3(0.25,-1.15,0),f:44},
+  ALIGN:{p:V3(0.15,0.05,6.5),l:V3(-0.05,-0.55,0),f:44},
+  SHACKLE:{p:V3(1.5,1.15,9.2),l:V3(0,0.35,0),f:44},
+  PAYOFF:{p:V3(0.4,0.15,10.6),l:V3(0,-0.15,0),f:44},
+};
+const CUES=[
+  {t:0.0,pose:'HOOK',name:'hook'},
+  {t:T.thief-0.45,pose:'HOOK',name:'thief'},
+  {t:T.hundred-0.5,pose:'NUMBER',name:'hundred'},
+  {t:T.know-0.45,pose:'PLUG',name:'know'},
+  {t:T.plug-0.45,pose:'PLUG',name:'plug'},
+  {t:T.stacks-0.45,pose:'STACKS',name:'stacks'},
+  {t:T.keypin-0.4,pose:'STACKS',name:'key pin'},
+  {t:T.shear-0.5,pose:'SHEAR',name:'shear'},
+  {t:T.cannot-0.45,pose:'SHEAR',name:'cannot'},
+  {t:T.code-0.5,pose:'KEY',name:'code'},
+  {t:T.slide-0.35,pose:'KEY',name:'slide'},
+  {t:T.gaps-0.5,pose:'ALIGN',name:'gaps'},
+  {t:T.turns-0.45,pose:'ALIGN',name:'turns'},
+  {t:T.balls-0.45,pose:'SHACKLE',name:'balls'},
+  {t:T.pops-0.4,pose:'SHACKLE',name:'pops'},
+  {t:T.payoff-0.5,pose:'PAYOFF',name:'payoff'},
+];
+window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
+const easeOutBack=u=>{const c=1.15;const back=1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);
+  const cubic=1-Math.pow(1-u,3); return cubic*0.72+back*0.28;};
+function camAt(t){
+  let i=-1; for(let j=0;j<CUES.length;j++) if(t>=CUES[j].t) i=j;
+  const cur=i>=0?POSE[CUES[i].pose]:POSE.WIDE;
+  const prev=i>0?POSE[CUES[i-1].pose]:POSE.WIDE;
+  const t0=i>=0?CUES[i].t:0;
+  const nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
+  const dur=i<=1?0.35:Math.max(0.35,Math.min(0.6,(nextT-t0)*0.45));
+  const u=clamp01((t-t0)/dur), e=easeOutBack(u);
+  const p=prev.p.clone().lerp(cur.p,e), l=prev.l.clone().lerp(cur.l,e);
+  const arc=Math.sin(clamp01(u)*Math.PI);
+  const dir=cur.p.clone().sub(prev.p); const side=V3(-dir.z,0,dir.x);
+  if(side.lengthSq()>0.001){ side.normalize(); p.addScaledVector(side,arc*Math.min(0.3,dir.length()*0.09)); }
+  p.y+=arc*0.09;
+  let f=lerp(prev.f,cur.f,clamp01(e)); f+=Math.sin(u*Math.PI)*2.4;
+  const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
+  p.z-=hold*0.15;
+  p.x+=Math.sin((t-t0)*0.85)*hold*0.09; p.y+=Math.sin((t-t0)*0.62+0.8)*hold*0.04;
+  p.x+=Math.sin(t*0.9)*0.02; p.y+=Math.sin(t*1.15+1.3)*0.015;
+  const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
+  const roll=Math.sin(clamp01(u)*Math.PI)*0.02*(dir.x>=0?1:-1)+Math.sin(t*0.55)*0.003;
+  const hook=sstep(0.02,0.42,t)*(1-sstep(0.85,1.35,t));
+  p.z-=hook*0.55; f-=hook*2.0;
+  for(const mt of[T.thief,T.hundred,T.align,T.pops]){ const dt=t-mt;
+    if(dt>0&&dt<0.55){ const amp=0.04*Math.exp(-dt*7);
+      p.x+=Math.sin(dt*55)*amp; p.y+=Math.cos(dt*47)*amp*0.7; } }
+  const loopU=sstep(CFG.duration-3.0,CFG.duration-0.9,t);
+  if(loopU>0){ p.lerp(POSE.PAYOFF.p,loopU); l.lerp(POSE.PAYOFF.l,loopU); f=lerp(f,POSE.PAYOFF.f,loopU); }
+  return {p,l,f,pulse,target:cur.l,roll};
+}
+// ---------- labels ----------
+const LABELS=[
+ {txt:'100,000 KEYS', t0:T.hundred, t1:LE(1)+0.8, at:()=>V3(-0.55,-0.55,0.4), dx:0.02,dy:-0.14,huge:true},
+ {txt:'PLUG', t0:T.plug, t1:LE(3)+0.5, at:()=>V3(0.78,-0.95,0.4), dx:0.10,dy:0.05},
+ {txt:'SPRING', t0:T.stacks, t1:LE(5)+0.4, at:()=>V3(-1.05,0.16,0.4), dx:-0.05,dy:-0.09},
+ {txt:'KEY PIN', t0:T.keypin, t1:LE(5)+0.6, at:()=>V3(0.30,-0.2,0.6), dx:0.14,dy:0.02},
+ {txt:'DRIVER PIN', t0:T.keypin+0.8, t1:LE(5)+0.9, at:()=>V3(-0.35,0.16,0.4), dx:-0.16,dy:-0.13},
+ {txt:'SHEAR LINE', t0:T.shear, t1:LE(6)+0.8, at:()=>V3(SHEAR_X,0.3,0.4), dx:0.20,dy:-0.10},
+ {txt:'BITTING', t0:T.code, t1:LE(8)+0.7, at:()=>V3(0.35,-1.15,0.6), dx:0.15,dy:0.03},
+ {txt:'SHACKLE', t0:T.balls, t1:LE(13)+0.7, at:()=>V3(1.05,1.9,0.3), dx:0.1,dy:-0.05},
+];
+function project(v){ const p=v.clone().add(lock.position).project(camera);
+  return [(p.x*0.5+0.5)*W, (-p.y*0.5+0.5)*H]; }
+// ---------- update ----------
+function update(t){
+  const c=camAt(t); camera.position.copy(c.p); camera.lookAt(c.l); camera.rotateZ(c.roll||0);
+  focusLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.0);
+  focusLight.intensity=c.pulse*20;
+  camera.fov=c.f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  window.__pulse=c.pulse;
+  // key: out (below) -> slides in at slide -> out at payoff loop
+  const keyIn=sstep(T.slide,T.slide+1.5,t)*(1-sstep(T.payoff+0.6,T.payoff+1.8,t));
+  const keyY=lerp(-1.55,0,keyIn);
+  keyGrp.position.y=keyY;
+  keyGrp.visible=keyIn>0.01||t<T.slide; // visible approaching from below in KEY pose
+  if(t<T.code-1.2) keyGrp.visible=false;
+  // pin positions: gap x. No key: gap right of shear (driver straddles).
+  // Key in: gap exactly at shear. Dance while sliding.
+  const align=sstep(T.gaps-0.4,T.align+0.3,t)*(1-sstep(T.payoff+0.4,T.payoff+1.4,t));
+  stacks.forEach((st,i)=>{
+    const dance=(keyIn>0&&keyIn<1)?Math.sin(t*14+i*2.2)*0.10*(1-keyIn+0.3):0;
+    const gapX=lerp(SHEAR_X+0.30+((i*37)%3)*0.05, SHEAR_X, Math.max(align,keyIn*0.85))+dance*(1-align);
+    // driver pin left of gap, key pin right of gap
+    st.driver.position.x=gapX-0.22;
+    st.keypin.position.x=gapX+st.len/2;
+    st.tip.position.x=gapX+st.len;
+    // spring from chamber end (-1.22) to driver left end
+    const springEnd=gapX-0.44, springLen=Math.max(0.15,springEnd-(-1.22));
+    st.spring.scale.x=springLen;
+  });
+  ticks.visible=false;
+  // shear line glow: red while jammed, green when aligned
+  const jamGlow=0.7+0.5*Math.sin(t*5);
+  M.shear.emissiveIntensity=lerp(jamGlow,0.25,align);
+  shearLine.visible=align<0.85;
+  alignLine.visible=align>=0.5;
+  M.alignGlow.emissiveIntensity=1.0+0.5*Math.sin(t*6);
+  // plug strain at cannot, turn at turns
+  const strain=sstep(T.cannot,T.cannot+0.3,t)*(1-sstep(T.cannot+0.9,T.cannot+1.3,t));
+  const turn=sstep(T.turns-0.2,T.turns+0.7,t)*(1-sstep(T.payoff+0.5,T.payoff+1.5,t));
+  plugGrp.rotation.y=turn*0.34+Math.sin(t*40)*0.02*strain;
+  // key turns WITH the plug, rotating about the plug axis (x=0.50,z=0.40)
+  // so blade+bitting stay in the keyway and bow stays visible at pop
+  { const a=turn*0.34;
+    keyGrp.rotation.y=a;
+    keyGrp.position.x=0.50-(0.50*Math.cos(a)+0.40*Math.sin(a));
+    keyGrp.position.z=0.40-(-0.50*Math.sin(a)+0.40*Math.cos(a)); }
+  lock.rotation.z=Math.sin(t*38)*0.006*strain;
+  // cam + balls + shackle pop
+  const ballsOut=sstep(T.balls-0.2,T.balls+0.6,t)*(1-sstep(T.payoff+0.5,T.payoff+1.5,t));
+  camGrp.rotation.z=ballsOut*0.9;
+  ballL.position.x=lerp(-0.90,-0.58,ballsOut);
+  ballR.position.x=lerp(0.90,0.58,ballsOut);
+  const pop=sstep(T.pops-0.15,T.pops+0.45,t)*(1-sstep(T.payoff+0.7,T.payoff+1.7,t));
+  const popBounce=pop>0&&pop<1?Math.sin(pop*Math.PI)*0.12:0;
+  shackle.position.y=pop*0.85+popBounce;
+  shackle.rotation.z=pop*0.10;
+  sun.intensity=3.1+Math.sin(t*0.35)*0.18;
+}
+// ---------- captions + labels overlay (locked v4 style) ----------
+function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
+  let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
+  const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
+  const nxt=SEQ.find(s=>s.li===li+1);
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
+  const said=inLine.filter(s=>s.t0-0.05<=t);
+  return[li,said.length?said.at(-1).k:-1,true]; }
+function drawOverlay(t){
+  for(const L of LABELS){
+    const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
+    const [ax,ay]=project(L.at());
+    const s=Math.round(H*(L.huge?0.052:L.big?0.031:0.021));
+    octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
+    const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
+    let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;
+    px=Math.max(10,Math.min(W-pw-10,px)); py=Math.max(H*0.205,Math.min(H-ph-H*0.03,py));
+    octx.globalAlpha=a;
+    octx.strokeStyle='rgba(255,255,255,0.75)'; octx.lineWidth=Math.max(2,H*0.0016);
+    octx.beginPath(); octx.moveTo(ax,ay); octx.lineTo(px+pw/2,py+ph/2); octx.stroke();
+    octx.fillStyle=L.huge?'rgba(64,32,4,0.85)':'rgba(10,16,24,0.74)';
+    octx.beginPath(); octx.roundRect(px,py,pw,ph,ph/2); octx.fill();
+    octx.strokeStyle=L.huge?'#ffb020':'rgba(140,220,245,0.9)';
+    octx.lineWidth=Math.max(2,H*(L.huge?0.0026:0.0018)); octx.stroke();
+    octx.fillStyle='#fff'; octx.textBaseline='middle'; octx.textAlign='center';
+    octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
+    octx.globalAlpha=1;
+  }
+  { const fl=t-T.thief;
+    if(fl>=-0.02&&fl<1.15){ const a=sstep(-0.02,0.10,fl)*(1-sstep(0.88,1.15,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.072*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText('FIVE PINS STOP A THIEF').width>W*0.94&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.42;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText('FIVE PINS STOP A THIEF',W/2,H*0.66); octx.strokeText('FIVE PINS STOP A THIEF',W/2,H*0.66);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText('FIVE PINS STOP A THIEF',W/2,H*0.66);
+      octx.restore(); octx.textAlign='left'; } }
+  const [li,wi,show]=captionAt(t); if(!show||li<0) return;
+  const words=LINES[li]; const chunks=[]; let ci=0;
+  while(ci<words.length){ let n=Math.min(3,words.length-ci);
+    if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
+  const cur=chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1);
+  const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
+  const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
+  let size=Math.round(H*0.048);
+  const setFont=()=>{octx.font=`${size}px Anton,"Arial Narrow",sans-serif`;};
+  setFont();
+  const sp=()=>octx.measureText(' ').width*1.7;
+  let total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1);
+  while(total>W*0.80&&size>20){ size-=4; setFont();
+    total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1); }
+  octx.textBaseline='middle'; octx.lineJoin='round'; octx.miterLimit=2;
+  let x=W/2-total/2; const y=H*0.145;
+  chunkWords.forEach((wd,n)=>{
+    const k=cur[0]+n, active=(k===wi);
+    const wStart=(SEQ.find(s2=>s2.li===li&&s2.k===k)||{t0:t}).t0;
+    const scale=active?1.07+0.11*Math.exp(-Math.max(0,t-wStart)*9):1.0;
+    octx.save(); octx.translate(x+octx.measureText(wd).width/2,y); octx.scale(scale,scale);
+    octx.textAlign='center';
+    octx.shadowColor=active?'rgba(255,30,30,0.95)':'rgba(220,20,20,0.75)';
+    octx.shadowBlur=size*(active?0.42:0.30); octx.shadowOffsetX=size*0.045; octx.shadowOffsetY=size*0.045;
+    octx.strokeStyle='#000'; octx.lineWidth=size*0.20;
+    octx.strokeText(wd,0,0); octx.strokeText(wd,0,0);
+    octx.shadowColor='transparent'; octx.fillStyle='#fff'; octx.fillText(wd,0,0);
+    octx.restore(); octx.textAlign='left';
+    x+=octx.measureText(wd).width+sp(); });
+}
+const grainC=document.createElement('canvas');
+{ grainC.width=grainC.height=256; const g=grainC.getContext('2d');
+  const img=g.createImageData(256,256);
+  for(let i=0;i<img.data.length;i+=4){ const v=110+((i*2654435761)%90);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
+  g.putImageData(img,0,0); }
+function drawFrame(t){
+  update(t);
+  renderer.setRenderTarget(null); renderer.render(scene,camera);
+  octx.globalAlpha=1;
+  try{ octx.filter='saturate(1.05) contrast(1.08) brightness(0.99)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(6,8,12,${0.34+0.20*(window.__pulse||0)})`);
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
+  { const fi=Math.round(t*CFG.fps), ox=(fi*73)%256, oy=(fi*149)%256;
+    octx.globalAlpha=0.045; octx.globalCompositeOperation='overlay';
+    for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
+  const fade=(1-sstep(0,0.12,t));
+  if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
+  drawOverlay(t);
+}
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
+  try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
+setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
+window.__info={fps:CFG.fps,frames:FRAMES,width:CFG.width,height:CFG.height,
+  duration:CFG.duration,voiceOffset:CFG.voiceOffset,estimatedTiming:true};
+window.__frame=(i,type='image/jpeg',q=0.95)=>{drawFrame(i/CFG.fps);return out.toDataURL(type,q);};
+window.__ready=true;
+if(!RENDER){ let t0=parseFloat(Q.get('t')||'1');
+  const loop=now=>{drawFrame((t0+now/1000)%CFG.duration);requestAnimationFrame(loop);};
+  requestAnimationFrame(loop); }
+</script></body></html>

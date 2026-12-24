@@ -67,7 +67,7 @@ const floorT=canvasTex(512,512,(g,w,h)=>{ g.fillStyle='#4a4238'; g.fillRect(0,0,
 floorT.repeat.set(3,3);
 const std=(c,r=0.6,m=0.1,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
 const M={
-  porcelain:std(0xf2f4f2,0.24,0.04),
+  porcelain:std(0xf4f6f4,0.13,0.05),
   porcelainShade:std(0xd7dee0,0.34,0.04),
   trapShell:std(0x5d8ea3,0.36,0.08),
   water:std(0x1d7fc4,0.28,0.05,{emissive:0x064a7a,emissiveIntensity:0.35}),
@@ -89,7 +89,9 @@ const M={
   green:std(0x3f7d3a,0.8,0.02),
   pot:std(0xb85a38,0.7,0.02),
   paper:std(0xf6f2e8,0.9,0),
-  arrow:std(0xffc21a,0.45,0.1,{emissive:0xa86e00,emissiveIntensity:0.65}),
+  arrow:std(0xf2d98a,0.55,0.05,{emissive:0x8a6a20,emissiveIntensity:0.18}),
+  jet:std(0x35b6f2,0.16,0.05,{emissive:0x0a6aa8,emissiveIntensity:0.85}),
+  gloss:std(0xffffff,0.08,0.1,{emissive:0xdff4ff,emissiveIntensity:0.55}),
   dark:std(0x1e262d,0.7,0.2),
 };
 function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
@@ -135,6 +137,12 @@ const roll=cyl(0.21,0.21,0.36,M.paper,-2.5,-0.62,-1.7); roll.rotation.z=Math.PI/
 const rollCore=cyl(0.075,0.075,0.38,M.pot,-2.5,-0.62,-1.7); rollCore.rotation.z=Math.PI/2;
 box(0.56,0.08,0.34,M.chrome,-2.5,-0.35,-1.78); box(0.08,0.34,0.08,M.chrome,-2.74,-0.51,-1.68); box(0.08,0.34,0.08,M.chrome,-2.26,-0.51,-1.68);
 
+// towel on rail + bath rug (set detail)
+cyl(0.03,0.03,1.1,M.chrome,-2.55,1.75,-1.72).rotation.z=Math.PI/2;
+box(0.72,1.25,0.07,std(0x7fb3c8,0.9,0),-2.55,1.08,-1.7,scene,0.03);
+box(0.72,0.16,0.09,std(0xe8f2f5,0.9,0),-2.55,0.58,-1.7,scene,0.02);
+const rug=cyl(0.92,0.92,0.045,std(0x4d6b7a,0.95,0),0.55,-2.14,1.75,scene,40); rug.scale.set(1.2,1,0.58);
+const rugIn=cyl(0.68,0.68,0.05,std(0x6d8f9e,0.95,0),0.55,-2.13,1.75,scene,40); rugIn.scale.set(1.2,1,0.58);
 // ---------- toilet (side profile, cutaway front) ----------
 const wc=new THREE.Group(); wc.position.set(0.18,-0.1,0); scene.add(wc);
 
@@ -154,6 +162,9 @@ box(1.24,0.07,0.05,M.porcelainShade,0,0.57,0.77,tank,0.02);
 box(1.24,0.07,0.05,M.porcelainShade,0,-0.69,0.77,tank,0.02);
 box(0.07,1.3,0.05,M.porcelainShade,-0.6,-0.06,0.77,tank,0.02);
 box(0.07,1.3,0.05,M.porcelainShade,0.6,-0.06,0.77,tank,0.02);
+box(1.28,0.045,0.03,M.gloss,0,0.6,0.8,tank,0.01);
+box(0.045,1.34,0.03,M.gloss,-0.63,-0.06,0.8,tank,0.01);
+for(const sx of[-0.76,0.76])for(const sy of[0.74,-0.8]) cyl(0.045,0.045,0.04,M.chrome,sx,sy,0.78,tank).rotation.x=Math.PI/2;
 // top rim lip + seated lid with overhang (real closed tank)
 box(1.94,0.12,1.6,M.porcelain,0,0.9,0,tank,0.04);
 const lid=box(2.02,0.15,1.68,M.porcelainShade,0,1.02,0,tank,0.06);
@@ -192,8 +203,16 @@ const bowlWater=cyl(0.76,0.56,0.14,M.waterDeep,0.55,0.45,0,bowl,40); bowlWater.s
 const seatInner=new THREE.Mesh(new THREE.TorusGeometry(0.78,0.08,12,44),M.seatInner);
 seatInner.rotation.x=Math.PI/2; seatInner.position.set(0.55,0.72,0); seatInner.scale.set(1.18,0.84,0.65);
 bowl.add(seatInner);
-const bowlSurface=cyl(0.64,0.64,0.035,M.waterDeep,0.55,0.78,0,bowl,44);
+const bowlSurface=cyl(0.64,0.64,0.035,std(0x1a86c9,0.1,0.08,{emissive:0x0a5a8a,emissiveIntensity:0.5}),0.55,0.78,0,bowl,44);
 bowlSurface.scale.set(1.18,1,0.84); bowlSurface.castShadow=false;
+const waterGlints=new THREE.Group(); waterGlints.position.set(0.55,0.805,0); bowl.add(waterGlints);
+for(let i=0;i<5;i++){ const g=box(0.34-(i%3)*0.07,0.012,0.045,M.gloss,
+  Math.cos(i*2.5)*0.34,0,Math.sin(i*2.5)*0.22,waterGlints,0.01);
+  g.rotation.y=-i*2.5+0.5; g.castShadow=false; }
+const ripples=[];
+for(let i=0;i<3;i++){ const r=new THREE.Mesh(new THREE.TorusGeometry(0.3+i*0.17,0.012,8,44),M.waterLight);
+  r.rotation.x=Math.PI/2; r.position.set(0.55,0.8,0); r.scale.set(1.18,0.84,1);
+  r.castShadow=false; bowl.add(r); ripples.push(r); }
 const seat=new THREE.Mesh(new THREE.TorusGeometry(0.97,0.195,16,48),M.seat);
 seat.rotation.x=Math.PI/2; seat.position.set(0.55,0.67,0); seat.scale.set(1.18,0.84,0.72);
 seat.castShadow=true; seat.receiveShadow=true; bowl.add(seat);
@@ -237,6 +256,18 @@ box(0.1,2.1,0.42,M.porcelainShade,-0.68,-0.8,0.36,bowl,0.04); // recess left ret
     {depth:0.24,bevelEnabled:true,bevelThickness:0.09,bevelSize:0.065,bevelSegments:3,curveSegments:24}),
     M.porcelain);
   cheek.position.z=0.3; cheek.castShadow=true; cheek.receiveShadow=true; bowl.add(cheek); }
+{ // curved porcelain front: scaled sphere shell gives round shading, not flat slab
+  const bulge=sph(1.0,M.porcelain,0.74,-0.85,0.0,bowl);
+  bulge.scale.set(0.32,1.08,0.5); bulge.receiveShadow=true;
+  const shine=box(0.09,1.5,0.03,M.gloss,0.88,-0.8,0.62,bowl,0.03); shine.rotation.z=0.1; shine.castShadow=false;
+  const bulge2=sph(1.0,M.porcelain,-0.78,-1.15,0.02,bowl); bulge2.scale.set(0.24,0.8,0.46); }
+// recess right side filled: outlet elbow, floor flange with bolts, drain flow
+tube([V3(0.12,-1.3,0.46),V3(0.27,-1.68,0.48),V3(0.27,-1.96,0.48)],0.16,M.steel,bowl,30);
+const flange=cyl(0.3,0.34,0.09,M.chrome,0.27,-2.0,0.48,bowl,32);
+for(let i=0;i<6;i++){ const a=i*Math.PI/3;
+  cyl(0.035,0.035,0.07,M.dark,0.27+Math.cos(a)*0.24,-1.95,0.48+Math.sin(a)*0.24,bowl,10); }
+cyl(0.13,0.13,0.05,M.dark,0.27,-1.94,0.48,bowl,24);
+const drainFlow=tube([V3(0.27,-1.45,0.6),V3(0.27,-1.75,0.6),V3(0.27,-1.93,0.58)],0.065,M.water,bowl,20);
 box(1.85,0.24,1.42,M.porcelainShade,0.02,-2.04,0.05,bowl,0.07);   // foot
 cyl(0.3,0.34,0.3,M.steel,-0.55,-1.98,-0.35,bowl);              // floor flange
 // connector tank->bowl
@@ -246,18 +277,18 @@ box(0.9,0.5,1.0,M.porcelain,-0.75,0.42,-0.2,bowl,0.1);
 const jets=new THREE.Group(); bowl.add(jets);
 const jetCones=[];
 for(let i=0;i<9;i++){ const a=(i/9)*Math.PI*2;
-  const j=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.52,14),M.water);
+  const j=new THREE.Mesh(new THREE.ConeGeometry(0.125,0.66,14),M.jet);
   j.position.set(0.55+Math.cos(a)*0.82,0.68,Math.sin(a)*0.54);
   j.rotation.z=Math.cos(a)*2.25; j.rotation.x=-Math.sin(a)*2.25;
   j.castShadow=false; jets.add(j); jetCones.push(j); }
-const bottomJet=new THREE.Mesh(new THREE.ConeGeometry(0.19,0.72,16),M.arrow);
+const bottomJet=new THREE.Mesh(new THREE.ConeGeometry(0.21,0.8,16),M.jet);
 bottomJet.position.set(-0.12,0.34,0.3); bottomJet.rotation.z=-2.0; jets.add(bottomJet);
 // swirl arrows circling the bowl water
 const swirlArrows=new THREE.Group(); swirlArrows.position.set(0.55,0.88,0); bowl.add(swirlArrows);
 for(let i=0;i<3;i++){ const holder=new THREE.Group(); holder.rotation.y=i*Math.PI*2/3;
-  const arc=new THREE.Mesh(new THREE.TorusGeometry(0.66,0.05,10,36,1.75),M.arrow);
+  const arc=new THREE.Mesh(new THREE.TorusGeometry(0.66,0.026,8,36,1.75),M.arrow);
   arc.rotation.x=Math.PI/2; arc.castShadow=false; holder.add(arc);
-  const head=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.34,12),M.arrow);
+  const head=new THREE.Mesh(new THREE.ConeGeometry(0.075,0.2,12),M.arrow);
   head.position.set(Math.cos(1.75)*0.66,0,-Math.sin(1.75)*0.66);
   head.rotation.z=Math.PI/2; head.rotation.y=1.75; head.castShadow=false; holder.add(head);
   swirlArrows.add(holder); }
@@ -387,6 +418,12 @@ function update(t){
   const swirlU=sstep(T.rim-0.55,T.rim+0.35,t)*(1-sstep(T.gurgle,T.gurgle+0.9,t));
   bowlWater.scale.y=1+swirlU*0.5; bowlWater.position.y=0.45+swirlU*0.05;
   bowlSurface.position.y=0.78+swirlU*0.025; bowlSurface.rotation.y=t*(0.4+swirlU*3.2);
+  waterGlints.rotation.y=-t*(0.55+swirlU*3.8);
+  waterGlints.position.y=0.805+swirlU*0.025+Math.sin(t*5)*0.004;
+  ripples.forEach((r,i)=>{ const u=((t*0.45+i/3)%1);
+    r.scale.set(1.18*(0.55+u*0.75),0.84*(0.55+u*0.75),1);
+    r.position.y=0.8+swirlU*0.025; r.visible=true; });
+  drainFlow.mesh.visible=sstep(T.over-0.3,T.siphon+0.4,t)*(1-sstep(T.gurgle-0.2,T.gurgle+0.8,t))>0.05;
   bowlWater.rotation.y=t*(0.4+swirlU*3.2);
   jets.visible=swirlU>0.05;
   jetCones.forEach((j,i)=>{ const s=0.62+swirlU*0.42+Math.sin(t*16+i*2.1)*0.08*swirlU;

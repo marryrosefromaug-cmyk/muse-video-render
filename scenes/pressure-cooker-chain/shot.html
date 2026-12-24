@@ -53,10 +53,17 @@ function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
 function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
   fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
   t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
-const steelT=canvasTex(256,512,(g,w,h)=>{ g.fillStyle='#b4bcc2'; g.fillRect(0,0,w,h);
-  for(let i=0;i<2600;i++){ const x=(i*173)%w;
-    g.strokeStyle=`rgba(${130+(i*37)%80},${138+(i*29)%80},${148+(i*41)%80},0.35)`;
-    g.beginPath(); g.moveTo(x,(i*271)%h); g.lineTo(x,((i*271)%h)+40+(i%70)); g.stroke(); } });
+const steelT=canvasTex(512,512,(g,w,h)=>{ const grad=g.createLinearGradient(0,0,w,0);
+  grad.addColorStop(0,'#aeb7be'); grad.addColorStop(0.35,'#c9d1d8');
+  grad.addColorStop(0.62,'#a4adb6'); grad.addColorStop(1,'#bfc7ce');
+  g.fillStyle=grad; g.fillRect(0,0,w,h);
+  for(let i=0;i<9000;i++){ const x=(i*173)%w, y=(i*271)%h, l=30+(i%90);
+    const v=120+(i*37)%110;
+    g.strokeStyle=`rgba(${v},${v+7},${v+15},${0.035+(i%5)*0.018})`;
+    g.lineWidth=(i%7===0)?1.6:0.7;
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x,y+l); g.stroke(); }
+  });
+steelT.anisotropy=8;
 const tileT=canvasTex(512,512,(g,w,h)=>{ g.fillStyle='#7d8b8f'; g.fillRect(0,0,w,h);
   for(let y=0;y<8;y++)for(let x=0;x<4;x++){ const v=92+((x*31+y*17)%24);
     g.fillStyle=`rgb(${v},${v+26},${v+32})`; g.fillRect(x*128+3,y*64+3,122,58); } });
@@ -68,16 +75,19 @@ const woodT=canvasTex(512,256,(g,w,h)=>{ g.fillStyle='#7a5638'; g.fillRect(0,0,w
 woodT.repeat.set(2,1);
 const std=(c,r=0.6,m=0.2,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
 const M={
-  steel:std(0xd2dae0,0.32,0.85,{map:steelT}),
-  steelIn:std(0xb4bec6,0.42,0.8,{map:steelT,side:THREE.DoubleSide}),
+  steel:std(0xd6dde3,0.27,0.9,{map:steelT,envMapIntensity:1.15}),
+  steelIn:std(0xc2cad1,0.36,0.88,{map:steelT,side:THREE.DoubleSide,envMapIntensity:1.05}),
   dark:std(0x2c3238,0.55,0.6),
   black:std(0x1c2126,0.6,0.3),
   tile:std(0xffffff,0.85,0.05,{map:tileT}),
   wood:std(0xffffff,0.8,0.02,{map:woodT}),
   ceramic:std(0xe8e2d4,0.35,0.05),
   red:std(0xc22a1c,0.5,0.3),
-  gasket:std(0xd84e26,0.65,0.05,{emissive:0x7a1e02,emissiveIntensity:0.25}),
-  cutEdge:std(0xe86a17,0.5,0.2,{emissive:0xa83e00,emissiveIntensity:0.35}),
+  gasket:std(0x33383d,0.85,0.02,{emissive:0xd84e26,emissiveIntensity:0.0}),
+  cutEdge:std(0xd8dee3,0.34,0.92,{map:steelT,emissive:0x8a5a28,emissiveIntensity:0.10}),
+  cutAccent:std(0xe86a17,0.5,0.2,{emissive:0xa83e00,emissiveIntensity:0.5}),
+  waterCut:std(0x2b8aa8,0.25,0.05,{transparent:true,opacity:0.3,side:THREE.DoubleSide,
+    emissive:0x0a5a78,emissiveIntensity:0.55,depthWrite:false}),
   water:std(0x1a7a96,0.3,0.1,{emissive:0x064a63,emissiveIntensity:0.5,side:THREE.DoubleSide}),
   waterHot:std(0x2a9ab8,0.3,0.1,{emissive:0x0a6a8a,emissiveIntensity:0.8,side:THREE.DoubleSide}),
   steam:std(0xd6e6f0,0.95,0,{emissive:0x8fb2c9,emissiveIntensity:0.35}),
@@ -85,8 +95,8 @@ const M={
   arrow:std(0xffb020,0.45,0.1,{emissive:0xcc7700,emissiveIntensity:0.9}),
   flame:std(0x0a44cc,0.5,0,{emissive:0x0638b8,emissiveIntensity:1.25}),
   flameIn:std(0x2288ee,0.5,0,{emissive:0x0a66dd,emissiveIntensity:1.35}),
-  carrot:std(0xe07828,0.6,0.02), potato:std(0xe2cc9c,0.75,0.02),
-  pea:std(0x4a9a3a,0.7,0.02), lentil:std(0xc96a34,0.7,0.02),
+  carrot:std(0xd96c1e,0.48,0.02), potato:std(0xe6d3a4,0.62,0.02),
+  pea:std(0x4f9c38,0.32,0.02), lentil:std(0xc96a34,0.5,0.02),
   brass:std(0x9a7a3a,0.45,0.85), iron:std(0x2e3339,0.55,0.75),
   foam:std(0xf4f7f5,0.95,0,{emissive:0xb9c9c2,emissiveIntensity:0.25}),
   gaugeFace:std(0xf2f0e6,0.5,0.05), green:std(0x3f7d3a,0.8,0.02),
@@ -102,6 +112,32 @@ function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=28){
 function sph(r,mat,x=0,y=0,z=0,parent=scene){
   const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),mat);
   m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+// soft-particle sprites: steam wisps + bubble rims (cheap, no volumetrics)
+function spriteTex(draw){ const c=document.createElement('canvas'); c.width=c.height=128;
+  draw(c.getContext('2d')); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; return t; }
+const puffT=spriteTex(g=>{ // irregular multi-lobe wisp, feathered edge
+  const lobes=[[64,66,46],[44,54,30],[84,52,32],[56,84,30],[78,82,26],[64,44,28]];
+  for(const [x,y,r] of lobes){ const gr=g.createRadialGradient(x,y,0,x,y,r);
+    gr.addColorStop(0,'rgba(255,255,255,0.55)'); gr.addColorStop(0.55,'rgba(240,248,252,0.28)');
+    gr.addColorStop(1,'rgba(235,245,250,0)'); g.fillStyle=gr;
+    g.beginPath(); g.arc(x,y,r,0,7); g.fill(); } });
+const bubbleT=spriteTex(g=>{ // glassy rim + specular dot, hollow centre
+  const gr=g.createRadialGradient(64,64,30,64,64,60);
+  gr.addColorStop(0,'rgba(190,235,250,0.05)'); gr.addColorStop(0.78,'rgba(200,240,252,0.16)');
+  gr.addColorStop(0.93,'rgba(235,252,255,0.85)'); gr.addColorStop(1,'rgba(235,252,255,0)');
+  g.fillStyle=gr; g.beginPath(); g.arc(64,64,60,0,7); g.fill();
+  const sp=g.createRadialGradient(46,42,0,46,42,15);
+  sp.addColorStop(0,'rgba(255,255,255,0.95)'); sp.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=sp; g.beginPath(); g.arc(46,42,15,0,7); g.fill(); });
+function puff(parent,x,y,z,scale,opacity,rot=0){
+  const m=new THREE.Sprite(new THREE.SpriteMaterial({map:puffT,transparent:true,
+    opacity,depthWrite:false,rotation:rot,color:0xeef6fa}));
+  m.position.set(x,y,z); m.scale.set(scale,scale,1); parent.add(m); return m; }
+function bubbleSprite(parent,x,y,z,scale){
+  const m=new THREE.Sprite(new THREE.SpriteMaterial({map:bubbleT,transparent:true,
+    opacity:0.9,depthWrite:false,color:0xdff4fc}));
+  m.position.set(x,y,z); m.scale.set(scale,scale,1); parent.add(m); return m; }
 
 scene.add(new THREE.HemisphereLight(0xdfeaf2,0x2a241c,1.15));
 const sun=new THREE.DirectionalLight(0xfff1da,3.0);
@@ -123,6 +159,18 @@ cyl(0.22,0.17,0.34,M.red,3.2,-1.7,-0.8);
 for(let i=0;i<7;i++){ const leaf=sph(0.16,M.green,3.2+Math.sin(i*2.4)*0.2,-1.33+(i%3)*0.13,-0.8+Math.cos(i*2.4)*0.16);
   leaf.scale.y=1.5; }
 cyl(0.17,0.15,0.3,M.ceramic,-3.25,-1.72,-0.5);
+// window with daylight, back-right (depth + motivated light)
+{ const win=new THREE.Group(); win.position.set(3.55,1.7,-2.18); scene.add(win);
+  box(1.9,2.9,0.1,M.wood,0,0,0,win,0.03);
+  const pane=std(0xdcecf4,0.4,0,{emissive:0xbdd8e8,emissiveIntensity:0.85});
+  box(1.66,2.66,0.06,pane,0,0,0.04,win);
+  box(0.07,2.66,0.08,M.wood,0,0,0.08,win); box(1.66,0.07,0.08,M.wood,0,0.45,0.08,win);
+  box(1.66,0.07,0.08,M.wood,0,-0.55,0.08,win); }
+// shelf with jars, back-left
+box(2.3,0.09,0.55,M.wood,-3.3,2.35,-2.0);
+for(let i=0;i<4;i++){ const jx=-4.05+i*0.52;
+  cyl(0.17,0.17,0.5+((i*7)%3)*0.14,[M.ceramic,M.red,M.green,M.brass][i],jx,2.65+((i*7)%3)*0.07,-2.0,scene,20);
+  cyl(0.18,0.18,0.07,M.wood,jx,2.94+((i*7)%3)*0.14,-2.0,scene,20); }
 // hanging utensils left
 for(let i=0;i<3;i++){ const x=-3.1+i*0.45;
   cyl(0.025,0.025,0.9,M.steel,x,1.55,-2.1,scene,10);
@@ -152,10 +200,20 @@ shell(1.32,2.0,0,M.steelIn);
 shell(1.26,1.94,0,M.steelIn);
 const base=new THREE.Mesh(new THREE.CylinderGeometry(1.32,1.2,0.22,48,1,false,WEDGE,Math.PI*2-WEDGE*2),M.steelIn);
 base.position.y=-1.05; base.castShadow=true; base.receiveShadow=true; cooker.add(base);
-// cut edges (orange diagram lines) at wedge sides
+// cut edges: thick sliced-steel wall face + thin warm accent line
 for(const s of[-1,1]){ const a=s*WEDGE;
-  const e=box(0.045,2.0,0.07,M.cutEdge,Math.sin(a)*1.3,0,Math.cos(a)*1.3,cooker);
-  e.rotation.y=a; }
+  const e=box(0.035,2.0,0.10,M.cutEdge,Math.sin(a)*1.29,0,Math.cos(a)*1.29,cooker);
+  e.rotation.y=a;
+  const ac=box(0.012,2.0,0.02,M.cutAccent,Math.sin(a)*1.345,0,Math.cos(a)*1.345,cooker);
+  ac.rotation.y=a; }
+// rolled rim rings top + bottom (arc follows shell, ends at cut faces)
+for(const [ry,rr] of [[0.99,1.33],[-0.97,1.31]]){
+  const pts=[]; for(let i=0;i<=56;i++){ const a=WEDGE+(Math.PI*2-WEDGE*2)*i/56;
+    pts.push(V3(Math.sin(a)*rr,ry,Math.cos(a)*rr)); }
+  const rim=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),72,0.045,10),M.steel);
+  rim.castShadow=true; cooker.add(rim); }
+// badge plate on body (unbranded)
+box(0.5,0.3,0.04,M.brass,-1.24,0.1,0.52,cooker,0.03).rotation.y=-1.12;
 // side handles
 for(const s of[-1,1]){ const h=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.075,12,28,Math.PI),M.black);
   h.position.set(s*1.42,0.55,0); h.rotation.z=s>0?-Math.PI/2:Math.PI/2; h.castShadow=true; cooker.add(h);
@@ -163,22 +221,32 @@ for(const s of[-1,1]){ const h=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.075
 // water + food inside
 const water=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,0.85,48,1,false,WEDGE,Math.PI*2-WEDGE*2),M.water);
 water.position.y=-0.5; water.castShadow=true; water.receiveShadow=true; cooker.add(water);
+for(const s of[-1,1]){ const a=s*WEDGE;
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.2,0.85),M.waterCut);
+  face.position.set(Math.sin(a)*0.6,-0.5,Math.cos(a)*0.6);
+  face.rotation.y=a+Math.PI/2; cooker.add(face); }
 const foodGrp=new THREE.Group(); cooker.add(foodGrp);
 for(let i=0;i<26;i++){ const a=i*2.39, r=0.25+(i%5)*0.18;
-  const chunk=box(0.17,0.13,0.15,i%3?M.carrot:M.potato,Math.sin(a)*r,-0.12+((i*7)%3)*0.07,Math.cos(a)*r,foodGrp,0.04);
-  chunk.rotation.y=i*1.4; chunk.rotation.z=(i%4)*0.2; }
+  const px=Math.sin(a)*r, py=-0.12+((i*7)%3)*0.07, pz=Math.cos(a)*r;
+  let chunk;
+  if(i%3){ chunk=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.085,0.2,12),M.carrot);
+    chunk.position.set(px,py,pz); chunk.castShadow=true; foodGrp.add(chunk); }
+  else { chunk=sph(0.095,M.potato,px,py,pz,foodGrp);
+    chunk.scale.set(1.25,0.8,1.0); }
+  chunk.rotation.y=i*1.4; chunk.rotation.z=1.1+(i%4)*0.35; }
 for(let i=0;i<30;i++){ const a=i*2.71+0.6, r=0.15+(i%6)*0.16;
   sph(0.055,i%2?M.pea:M.lentil,Math.sin(a)*r,-0.06+((i*5)%3)*0.05,Math.cos(a)*r,foodGrp); }
 // bubbles in water
 const bubbles=[];
-for(let i=0;i<34;i++){ const a=-0.5+(i%9)*0.125, r=0.45+(i%5)*0.15;
-  const b=sph(0.024+(i%4)*0.012,M.bubble,Math.sin(a)*r,-0.85,Math.cos(a)*r,cooker);
-  b.castShadow=false; bubbles.push({m:b,x:Math.sin(a)*r,z:Math.cos(a)*r,ph:(i*0.37)%1,sp:0.5+(i%5)*0.16}); }
+for(let i=0;i<52;i++){ const a=-0.52+(i%11)*0.104, r=0.35+(i%6)*0.15;
+  const b=bubbleSprite(cooker,Math.sin(a)*r,-0.85,Math.cos(a)*r,0.07);
+  bubbles.push({m:b,x:Math.sin(a)*r,z:Math.cos(a)*r,ph:(i*0.37)%1,sp:0.5+(i%5)*0.16,
+    base:0.075+(i%4)*0.03}); }
 // steam particles above water, inside
 const steamIn=[];
-for(let i=0;i<26;i++){ const a=i*2.5, r=0.2+(i%5)*0.2;
-  const s=sph(0.045+(i%3)*0.02,M.steam,Math.sin(a)*r,0.2,Math.cos(a)*r,cooker);
-  s.castShadow=false; steamIn.push({m:s,x:Math.sin(a)*r,z:Math.cos(a)*r,ph:(i*0.29)%1}); }
+for(let i=0;i<30;i++){ const a=i*2.5, r=0.15+(i%5)*0.2;
+  const s=puff(cooker,Math.sin(a)*r,0.2,Math.cos(a)*r,0.3,0.3,i*1.7);
+  steamIn.push({m:s,x:Math.sin(a)*r,z:Math.cos(a)*r,ph:(i*0.29)%1,rot:i*1.7}); }
 // pressure arrows pushing down on water
 const arrows=new THREE.Group(); cooker.add(arrows);
 for(let i=0;i<5;i++){ const x=-0.8+i*0.4, g=new THREE.Group(); g.position.set(x,0.62,0.25);
@@ -195,12 +263,16 @@ const lid=new THREE.Group(); lid.position.y=1.02; cooker.add(lid);
   dome.castShadow=true; lid.add(dome); }
 shell(1.34,0.34,0.05,M.steelIn,lid);
 for(const s of[-1,1]){ const a=s*WEDGE;
-  const e=box(0.045,0.4,0.07,M.cutEdge,Math.sin(a)*1.32,0.08,Math.cos(a)*1.32,lid); e.rotation.y=a; }
+  const e=box(0.035,0.42,0.10,M.cutEdge,Math.sin(a)*1.31,0.08,Math.cos(a)*1.31,lid); e.rotation.y=a;
+  const ac=box(0.012,0.42,0.02,M.cutAccent,Math.sin(a)*1.365,0.08,Math.cos(a)*1.365,lid); ac.rotation.y=a; }
 // gasket ring under lid rim (visible in wedge)
 { const pts=[]; for(let i=0;i<=48;i++){ const a=WEDGE+(Math.PI*2-WEDGE*2)*i/48;
     pts.push(V3(Math.sin(a)*1.27,-0.06,Math.cos(a)*1.27)); }
-  const gasket=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),64,0.058,10),M.gasket);
-  gasket.castShadow=true; lid.add(gasket); }
+  const gasket=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),64,0.045,10),M.gasket);
+  gasket.castShadow=true; lid.add(gasket);
+  for(const s of[-1,1]){ const a=s*WEDGE;   // sliced ring end-caps at cut faces
+    const cap=cyl(0.05,0.05,0.03,M.cutAccent,Math.sin(a)*1.27,-0.06,Math.cos(a)*1.27,lid,16);
+    cap.rotation.z=Math.PI/2; cap.rotation.y=-a; } }
 // top handle bar
 box(1.5,0.13,0.3,M.black,0,1.0,-0.2,lid,0.05);
 for(const s of[-1,1]) box(0.16,0.52,0.24,M.steel,s*0.62,0.72,-0.2,lid,0.03);
@@ -220,14 +292,17 @@ const lockGrp=new THREE.Group(); lockGrp.position.set(0.95,0.12,0.95); lid.add(l
 box(0.3,0.34,0.22,M.steel,0,0,0,lockGrp,0.04);
 const lockPin=cyl(0.045,0.045,0.22,M.red,0,0.26,0,lockGrp,16);
 // pressure gauge on lid left
-const gauge=new THREE.Group(); gauge.position.set(-1.08,0.5,0.82); gauge.rotation.x=-0.35; gauge.rotation.y=0.42; gauge.scale.setScalar(1.18); lid.add(gauge);
+const gauge=new THREE.Group(); gauge.position.set(-1.12,0.66,0.86); gauge.rotation.x=-0.32; gauge.rotation.y=0.42; gauge.scale.setScalar(1.5); lid.add(gauge);
+{ const pipe=cyl(0.055,0.065,0.85,M.brass,-0.92,0.28,0.68,lid,14);
+  pipe.rotation.z=0.62; pipe.rotation.x=-0.3;
+  sph(0.09,M.brass,-0.72,0.02,0.6,lid); }
 cyl(0.3,0.3,0.12,M.iron,0,0,0,gauge,36).rotation.x=Math.PI/2;
 cyl(0.26,0.26,0.13,M.gaugeFace,0,0,0.01,gauge,36).rotation.x=Math.PI/2;
 for(let i=0;i<=6;i++){ const a=Math.PI*0.75-i*(Math.PI*1.5/6);
-  box(0.025,0.07,0.02,i>=5?M.red:M.dark,Math.sin(a)*0.2,Math.cos(a)*0.2,0.085,gauge).rotation.z=-a; }
-const needle=box(0.035,0.22,0.02,M.red,0,0.07,0.09,gauge);
+  box(0.04,0.1,0.025,i>=5?M.red:M.dark,Math.sin(a)*0.19,Math.cos(a)*0.19,0.085,gauge).rotation.z=-a; }
+const needle=box(0.055,0.24,0.025,M.red,0,0.07,0.09,gauge);
 needle.geometry.translate(0,0.05,0); needle.position.set(0,0,0.09);
-sph(0.045,M.dark,0,0,0.1,gauge);
+sph(0.06,M.dark,0,0,0.1,gauge);
 // thermometer right side of cooker
 const thermo=new THREE.Group(); thermo.position.set(1.85,-0.5,0.55); scene.add(thermo);
 box(0.34,2.5,0.12,M.wood,0,0.35,-0.09,thermo,0.04);
@@ -237,16 +312,19 @@ sph(0.15,M.thermoRed,0,-0.72,0.045,thermo);
 for(let i=0;i<9;i++) box(i%4===0?0.16:0.1,0.025,0.03,M.dark,0.13,-0.55+i*0.26,0.02,thermo);
 // steam jet from valve
 const jet=[];
-for(let i=0;i<44;i++){ const s=sph(0.09+(i%4)*0.035,M.steam,0,0,0,scene);
-  s.castShadow=false; jet.push({m:s,ph:(i*0.31)%1,ang:i*2.4}); }
+for(let i=0;i<52;i++){ const s=puff(scene,0,0,0,0.3,0.4,i*2.4);
+  jet.push({m:s,ph:(i*0.31)%1,ang:i*2.4,rot:i*2.4}); }
 // side release jet (gasket sideways)
 const sideJet=[];
-for(let i=0;i<28;i++){ const s=sph(0.085+(i%3)*0.03,M.steam,0,0,0,scene);
-  s.castShadow=false; sideJet.push({m:s,ph:(i*0.37)%1,ang:i*2.1}); }
+for(let i=0;i<34;i++){ const s=puff(scene,0,0,0,0.3,0.4,i*2.1);
+  sideJet.push({m:s,ph:(i*0.37)%1,ang:i*2.1,rot:i*2.1}); }
 // foam blob over vent
 const foamGrp=new THREE.Group(); foamGrp.position.set(0.52,1.8,0.43); scene.add(foamGrp);
 for(let i=0;i<16;i++){ const a=i*2.4, r=(i%4)*0.09;
-  sph(0.11+(i%3)*0.045,M.foam,Math.sin(a)*r,((i*7)%3)*0.09,Math.cos(a)*r,foamGrp); }
+  const fb=sph(0.1+(i%3)*0.04,M.foam,Math.sin(a)*r,((i*7)%3)*0.08,Math.cos(a)*r,foamGrp);
+  fb.scale.y=0.72; }
+for(let i=0;i<10;i++){ const a=i*2.9, r=(i%3)*0.11;
+  puff(foamGrp,Math.sin(a)*r,0.1+(i%3)*0.07,Math.cos(a)*r,0.3,0.35,i*2.2); }
 foamGrp.visible=false;
 
 // ---------- camera poses / cues ----------
@@ -311,7 +389,7 @@ function camAt(t){
 const LABELS=[
  {txt:'GASKET SEAL', t0:T.gasket, t1:LE(2)+0.2, at:()=>V3(0.95,0.95,1.0), dx:0.1,dy:-0.05},
  {txt:'TRAPPED STEAM', t0:T.trapped, t1:T.bubbles+0.4, at:()=>V3(0,0.55,0.5), dx:0,dy:-0.16},
- {txt:'100°C', t0:T.hundred, t1:T.twentyone+0.9, at:()=>V3(1.85,-0.15,0.6), dx:0.13,dy:0.02},
+ {txt:'100°C', t0:T.hundred, t1:T.twentyone+0.9, at:()=>V3(1.85,-0.15,0.6), dx:0.13,dy:0.02,big:true},
  {txt:'121°C', t0:T.twentyone, t1:LE(5)+0.3, at:()=>V3(0,0.15,0.6), dx:0,dy:-0.2,huge:true},
  {txt:'WEIGHTED VALVE', t0:T.valve, t1:T.capping+0.6, at:()=>V3(0.52,2.0,0.45), dx:0.05,dy:-0.13},
  {txt:'SAFETY PLUG', t0:T.plug, t1:LE(10)+0.2, at:()=>V3(-0.52,1.95,0.45), dx:-0.06,dy:-0.13},
@@ -346,7 +424,7 @@ function update(t){
   // gasket highlight on seal + safety beats
   const gGlow=Math.max(sstep(T.gasket-0.2,T.gasket+0.3,t)*(1-sstep(T.pushes,T.bubbles,t)),
     sstep(WT(10,7)-0.2,WT(10,7)+0.3,t)*(1-sstep(LS(11),T.locked,t)));
-  M.gasket.emissiveIntensity=0.25+gGlow*(1.1+Math.sin(t*10)*0.35);
+  M.gasket.emissiveIntensity=gGlow*(0.42+Math.sin(t*10)*0.16);
   // arrows on pressure beat
   arrows.visible=t>=T.pushes-0.2&&t<LS(4)+0.4;
   if(arrows.visible) arrows.children.forEach((g,i)=>{
@@ -356,7 +434,10 @@ function update(t){
     +0.5*sstep(T.hotter,T.faster,t);
   bubbles.forEach(b=>{ const ph=(b.ph+t*0.14*bubSpeed*b.sp)%1;
     b.m.position.y=-0.88+ph*0.78;
-    const s=(0.55+ph*0.8)*(t>=T.pushes&&t<T.hundred?0.55:1); b.m.scale.set(s,s,s); });
+    b.m.position.x=b.x+Math.sin(t*7+b.ph*40)*0.015;
+    const s=b.base*(0.6+ph*1.1)*(t>=T.pushes&&t<T.hundred?0.55:1);
+    b.m.scale.set(s,s,1);
+    b.m.material.opacity=0.95*Math.min(1,ph*6)*Math.min(1,(1-ph)*5+0.25); });
   water.material=t>=T.hotter?M.waterHot:M.water;
   foodGrp.position.y=Math.sin(t*3.2)*0.02*(0.4+press);
   foodGrp.rotation.y=Math.sin(t*0.7)*0.05;
@@ -364,9 +445,11 @@ function update(t){
   const steamU=0.25+0.75*sstep(T.trapped,T.twentyone,t);
   steamIn.forEach(s=>{ const ph=(s.ph+t*0.16*(0.5+press))%1;
     s.m.visible=ph<steamU;
-    s.m.position.y=0.05+ph*0.8;
-    s.m.position.x=s.x+Math.sin(t*2+s.ph*9)*0.06*ph;
-    const sc=0.55+ph*0.95; s.m.scale.set(sc,sc*1.7,sc); });
+    s.m.position.y=0.02+ph*0.82;
+    s.m.position.x=s.x+Math.sin(t*1.6+s.ph*9)*0.09*ph;
+    const sc=0.3+ph*0.7; s.m.scale.set(sc,sc*1.45,1);
+    s.m.material.opacity=0.55*Math.sin(Math.min(1,ph)*Math.PI)*(0.4+0.6*steamU);
+    s.m.material.rotation=s.rot+t*0.25*(s.ph>0.5?1:-1); });
   // cooker shake at climbing / blocked
   const shake=Math.max(sstep(T.climbing-0.3,T.climbing+0.4,t)*(1-sstep(T.valve,T.whistle,t)),
     sstep(T.blocks,T.plug,t)*(1-sstep(T.plug,T.sideways,t)));
@@ -381,9 +464,11 @@ function update(t){
   const jetU=Math.min(1,ventU*1.4);
   jet.forEach(j=>{ const ph=(j.ph+t*0.85)%1;
     j.m.visible=jetU>0.05&&ph<jetU;
-    const spread=ph*0.4;
-    j.m.position.set(0.52+Math.sin(j.ang)*spread*0.5,1.98+Math.pow(ph,0.75)*1.85,0.43+Math.cos(j.ang)*spread*0.38);
-    const sc=0.8+ph*2.6; j.m.scale.set(sc,sc*1.3,sc); });
+    const spread=ph*0.42;
+    j.m.position.set(0.52+Math.sin(j.ang+t*2)*spread*0.55,1.98+Math.pow(ph,0.75)*1.9,0.43+Math.cos(j.ang)*spread*0.4);
+    const sc=0.24+ph*1.25; j.m.scale.set(sc,sc*1.5,1);
+    j.m.material.opacity=0.95*Math.min(1,ph*7)*(1-ph*0.8);
+    j.m.material.rotation=j.rot+t*0.8; });
   // foam blocks vent (imagined moment), melts away at safety
   const foamU=sstep(T.foam-0.2,T.blocks+0.4,t)*(1-sstep(T.plug,T.sideways,t));
   foamGrp.visible=foamU>0.03;
@@ -394,8 +479,10 @@ function update(t){
   plugCap.position.y=0.16+safeU*0.3; plugCap.rotation.z=safeU*0.7;
   sideJet.forEach(j=>{ const ph=(j.ph+t*0.8)%1;
     j.m.visible=safeU>0.05&&ph<safeU;
-    j.m.position.set(-1.2-ph*1.9,0.92+ph*0.5+Math.sin(j.ang)*0.16*ph,0.72+Math.cos(j.ang)*0.22*ph);
-    const sc=0.5+ph*2.0; j.m.scale.set(sc*1.3,sc,sc); });
+    j.m.position.set(-1.2-ph*1.9,0.92+ph*0.55+Math.sin(j.ang+t*2)*0.18*ph,0.72+Math.cos(j.ang)*0.22*ph);
+    const sc=0.2+ph*1.0; j.m.scale.set(sc*1.5,sc,1);
+    j.m.material.opacity=0.75*Math.min(1,ph*7)*(1-ph*0.8);
+    j.m.material.rotation=j.rot-t*0.7; });
   // lock pin up while pressurised, drops at payoff end
   lockPin.position.y=0.26+0.12*sstep(T.trapped,T.twentyone,t)*(1-sstep(LS(13),LE(13),t));
   sun.intensity=3.0+Math.sin(t*0.35)*0.2;
@@ -412,7 +499,7 @@ function drawOverlay(t){
   for(const L of LABELS){
     const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
     const [ax,ay]=project(L.at());
-    const s=Math.round(H*(L.huge?0.052:L.big?0.031:0.021));
+    const s=Math.round(H*(L.huge?0.052:L.big?0.04:0.021));
     octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
     const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
     let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;

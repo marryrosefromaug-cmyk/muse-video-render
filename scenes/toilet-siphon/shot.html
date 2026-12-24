@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>How Does a Toilet Flush With No Electricity?</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block;background:#000}
+#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Toilet Siphon — stills stage. One continuous scene, zero cuts.
+   ALL materials opaque, water stylized opaque blue. Locked v4 captions.
+   Only number anywhere: 1.28 GALLONS. Timing estimated 156wpm. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:0,width:1080,height:1920,voiceOffset:0.4};
+const RENDER=Q.has('render');
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+let LINES=[],SEQ=[];
+{ const r=await fetch('build/words.json'); const d=await r.json();
+  LINES=d.lines.map(l=>l.split(/\s+/)); let wi=0;
+  LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++]; if(s)SEQ.push({li,k,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});})); }
+CFG.duration=Math.ceil((SEQ.at(-1).t1+1.4)*2)/2;
+const FRAMES=Math.round(CFG.duration*CFG.fps);
+const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
+const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
+// 0 hook,1 gallons,2 tank,3 handle/flapper,4 rim jets,5 trapway,6 rises/falls,
+// 7 surge/air out,8 up and over,9 siphon,10 gurgle,11 float/refill,12 payoff
+const T={ uphill:WT(0,12), gallons:WT(1,3), tank:WT(2,4), handle:WT(3,2),
+  flapper:WT(3,7), gravity:WT(3,11), rim:WT(4,8), escape:WT(5,3),
+  trapway:WT(5,12), rises:WT(6,1), falls:WT(6,4), surge:WT(7,1),
+  airout:WT(7,10), over:WT(8,10), siphon:WT(9,3), gurgle:WT(10,7),
+  float:WT(11,1), refill:WT(11,6), payoff:WT(12,7) };
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05; renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x22303a);
+scene.fog=new THREE.Fog(0x22303a,18,36);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.45; }
+const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,60);
+const out=document.getElementById('out'), octx=out.getContext('2d');
+let W=720,H=1280;
+function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
+  const rs=parseFloat(Q.get('rs')||'0.75');
+  renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);
+  out.width=W; out.height=H; }
+
+function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+const tileT=canvasTex(512,512,(g,w,h)=>{ g.fillStyle='#5d707a'; g.fillRect(0,0,w,h);
+  for(let y=0;y<8;y++)for(let x=0;x<4;x++){ const v=104+((x*31+y*17)%24);
+    g.fillStyle=`rgb(${v-14},${v+16},${v+26})`; g.fillRect(x*128+3,y*64+3,122,58);
+    g.fillStyle='rgba(255,255,255,0.10)'; g.fillRect(x*128+3,y*64+3,122,10); } });
+tileT.repeat.set(3,2.4);
+const floorT=canvasTex(512,512,(g,w,h)=>{ g.fillStyle='#4a4238'; g.fillRect(0,0,w,h);
+  for(let y=0;y<4;y++)for(let x=0;x<4;x++){ const v=86+((x*23+y*41)%20);
+    g.fillStyle=`rgb(${v+16},${v+2},${v-16})`; g.fillRect(x*128+4,y*128+4,120,120); } });
+floorT.repeat.set(3,3);
+const std=(c,r=0.6,m=0.1,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
+const M={
+  porcelain:std(0xf2f4f2,0.24,0.04),
+  porcelainShade:std(0xd7dee0,0.34,0.04),
+  trapShell:std(0x6f9dab,0.38,0.08),
+  water:std(0x1d7fc4,0.28,0.05,{emissive:0x064a7a,emissiveIntensity:0.35}),
+  waterLight:std(0x4db3e8,0.3,0.05,{emissive:0x0a5a8a,emissiveIntensity:0.4}),
+  waterDeep:std(0x0f5f9e,0.32,0.05,{emissive:0x043a63,emissiveIntensity:0.35}),
+  bubble:std(0xdff3fb,0.35,0.02,{emissive:0x7ab8d4,emissiveIntensity:0.25}),
+  chrome:std(0xc3ccd2,0.3,0.9),
+  steel:std(0x8b979f,0.42,0.85),
+  rubber:std(0x27313a,0.8,0.05),
+  flapper:std(0xc23b2a,0.6,0.05),
+  floatBall:std(0xe8862a,0.45,0.05),
+  valve:std(0x2a6db0,0.5,0.15),
+  ball:std(0xf2762a,0.42,0.05,{emissive:0x7a2e04,emissiveIntensity:0.22}),
+  ballStripe:std(0xfff3e0,0.5,0.02),
+  tile:std(0xffffff,0.82,0.04,{map:tileT}),
+  floor:std(0xffffff,0.85,0.03,{map:floorT}),
+  seat:std(0xe8ecea,0.4,0.04),
+  green:std(0x3f7d3a,0.8,0.02),
+  pot:std(0xb85a38,0.7,0.02),
+  paper:std(0xf6f2e8,0.9,0),
+  arrow:std(0xffc21a,0.45,0.1,{emissive:0xa86e00,emissiveIntensity:0.65}),
+  dark:std(0x1e262d,0.7,0.2),
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
+  const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=28){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),mat);
+  m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+function tube(points,radius,mat,parent=scene,seg=90){
+  const curve=new THREE.CatmullRomCurve3(points);
+  const m=new THREE.Mesh(new THREE.TubeGeometry(curve,seg,radius,18,false),mat);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return {mesh:m,curve}; }
+
+scene.add(new THREE.HemisphereLight(0xe2eef6,0x2c2620,0.95));
+const sun=new THREE.DirectionalLight(0xfff1da,3.0);
+sun.position.set(4.5,7,6.5); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-6; sun.shadow.camera.right=6;
+sun.shadow.camera.top=7; sun.shadow.camera.bottom=-5; sun.shadow.bias=-0.0004;
+scene.add(sun);
+const fill=new THREE.PointLight(0xbfd9ea,22,18,1.8); fill.position.set(-3.5,1.5,5); scene.add(fill);
+const focusLight=new THREE.PointLight(0xffffff,0,9,1.9); scene.add(focusLight);
+
+// ---------- bathroom ----------
+box(12,9,0.3,M.tile,0,1.4,-2.1);
+box(12,0.3,10,M.floor,0,-2.32,1.6);
+box(12,0.5,0.24,M.dark,0,-2.05,-1.92);                 // skirting
+// window with daylight panes (right top)
+const win=new THREE.Group(); win.position.set(2.3,2.9,-1.9); scene.add(win);
+box(1.7,2.1,0.12,M.porcelainShade,0,0,0,win,0.03);
+box(1.44,1.84,0.06,std(0xbfe0ee,0.3,0.05,{emissive:0x5a8aa8,emissiveIntensity:0.55}),0,0,0.05,win);
+box(0.08,1.84,0.08,M.porcelainShade,0,0,0.08,win);
+box(1.44,0.08,0.08,M.porcelainShade,0,0,0.08,win);
+// plant + paper roll props
+cyl(0.24,0.18,0.4,M.pot,2.1,-1.97,-0.9);
+for(let i=0;i<8;i++){ const leaf=sph(0.17,M.green,2.1+Math.sin(i*2.4)*0.22,-1.55+(i%3)*0.15,-0.9+Math.cos(i*2.4)*0.17);
+  leaf.scale.y=1.55; }
+const roll=cyl(0.21,0.21,0.34,M.paper,-2.45,0.15,-1.68); roll.rotation.x=Math.PI/2;
+const rollCore=cyl(0.075,0.075,0.36,M.pot,-2.45,0.15,-1.68); rollCore.rotation.x=Math.PI/2;
+box(0.56,0.08,0.34,M.chrome,-2.45,0.42,-1.78); box(0.08,0.34,0.08,M.chrome,-2.69,0.26,-1.68); box(0.08,0.34,0.08,M.chrome,-2.21,0.26,-1.68);
+
+// ---------- toilet (side profile, cutaway front) ----------
+const wc=new THREE.Group(); wc.position.set(0.18,-0.1,0); scene.add(wc);
+
+// tank: open-front box so inside is visible, lid lifted above
+const tank=new THREE.Group(); tank.position.set(-1.25,1.55,-0.25); wc.add(tank);
+box(1.72,1.75,0.18,M.porcelain,0,0,-0.62,tank,0.05);          // back
+box(0.22,1.75,1.42,M.porcelain,-0.82,0,0,tank,0.06);          // left wall thick
+box(0.22,1.75,1.42,M.porcelain,0.82,0,0,tank,0.06);           // right wall thick
+box(1.86,0.2,1.52,M.porcelain,0,-0.92,0,tank,0.05);           // bottom
+// front panel: full porcelain frame, only a cut window reveals the inside
+box(1.86,0.24,0.16,M.porcelain,0,-0.8,0.68,tank,0.05);        // front lower rail
+box(1.86,0.3,0.16,M.porcelain,0,0.74,0.68,tank,0.05);         // front top rail
+box(0.34,1.34,0.16,M.porcelain,-0.76,-0.06,0.68,tank,0.05);   // front left stile
+box(0.34,1.34,0.16,M.porcelain,0.76,-0.06,0.68,tank,0.05);    // front right stile
+// pale cut edge around the window (cutaway rim, opaque)
+box(1.24,0.07,0.05,M.porcelainShade,0,0.57,0.77,tank,0.02);
+box(1.24,0.07,0.05,M.porcelainShade,0,-0.69,0.77,tank,0.02);
+box(0.07,1.3,0.05,M.porcelainShade,-0.6,-0.06,0.77,tank,0.02);
+box(0.07,1.3,0.05,M.porcelainShade,0.6,-0.06,0.77,tank,0.02);
+// top rim lip + seated lid with overhang (real closed tank)
+box(1.94,0.12,1.6,M.porcelain,0,0.9,0,tank,0.04);
+const lid=box(2.02,0.15,1.68,M.porcelainShade,0,1.02,0,tank,0.06);
+box(1.7,0.07,1.36,M.porcelain,0,1.12,0,tank,0.03);            // lid top step
+// tank water (level animated by scale/pos)
+const tankWater=box(1.34,1.0,0.72,M.water,0,0,-0.26,tank,0.03);
+const tankWaterTop=box(1.36,0.06,0.74,M.waterLight,0,0.5,-0.26,tank,0.02);
+// fill valve tower + float ball on arm
+cyl(0.11,0.13,1.35,M.valve,-0.48,-0.15,-0.1,tank);
+cyl(0.14,0.14,0.14,M.valve,-0.48,0.56,-0.1,tank);
+const floatArm=new THREE.Group(); floatArm.position.set(-0.48,0.5,-0.1); tank.add(floatArm);
+const armBar=box(0.7,0.032,0.032,M.steel,0.35,0,0,floatArm);
+const floatBall=sph(0.155,M.floatBall,0.74,-0.04,0,floatArm); floatBall.scale.set(1.25,0.92,0.92);
+// flush valve seat + flapper (hinged) + overflow tube
+cyl(0.3,0.34,0.14,M.valve,0.18,-0.78,0.34,tank);
+const flapperPivot=new THREE.Group(); flapperPivot.position.set(-0.08,-0.68,0.34); tank.add(flapperPivot);
+const flapper=cyl(0.31,0.31,0.07,M.flapper,0.26,0,0,flapperPivot);
+cyl(0.07,0.07,0.1,M.rubber,0.26,0.08,0,flapperPivot);
+cyl(0.075,0.075,1.15,M.porcelainShade,0.44,-0.25,0.3,tank);    // overflow tube
+// handle on tank front-left + chain to flapper
+const handlePivot=new THREE.Group(); handlePivot.position.set(-0.62,0.62,0.78); tank.add(handlePivot);
+cyl(0.09,0.09,0.12,M.chrome,0,0,0,handlePivot).rotation.x=Math.PI/2;
+box(0.44,0.09,0.09,M.chrome,0.2,0,0.08,handlePivot,0.03);
+const chainLinks=[];
+for(let i=0;i<11;i++){ const l=sph(0.032,M.steel,0,0,0,tank); l.castShadow=false; chainLinks.push(l); }
+
+// bowl rim + seat (raised) + bowl body + pedestal
+const bowl=new THREE.Group(); wc.add(bowl);
+const rim=new THREE.Mesh(new THREE.TorusGeometry(1.0,0.21,16,48),M.porcelain);
+rim.rotation.x=Math.PI/2; rim.position.set(0.55,0.5,0); rim.scale.set(1.18,0.82,0.85);
+rim.castShadow=true; rim.receiveShadow=true; bowl.add(rim);
+const rimInner=new THREE.Mesh(new THREE.CylinderGeometry(0.98,0.62,0.42,40,1,true),
+  std(0xd7dee0,0.34,0.04,{side:THREE.DoubleSide}));
+rimInner.position.set(0.55,0.3,0); rimInner.scale.set(1.18,1,0.82); bowl.add(rimInner);
+const bowlWater=cyl(0.8,0.58,0.14,M.water,0.55,0.44,0,bowl,40); bowlWater.scale.set(1.18,1,0.82);
+const seat=new THREE.Mesh(new THREE.TorusGeometry(0.97,0.175,14,44),M.seat);
+seat.rotation.x=Math.PI/2; seat.position.set(0.55,0.64,0); seat.scale.set(1.18,0.84,0.5);
+seat.castShadow=true; seat.receiveShadow=true; bowl.add(seat);
+// seat hinges at back
+box(0.2,0.1,0.22,M.chrome,-0.42,0.62,-0.3,bowl,0.03);
+box(0.2,0.1,0.22,M.chrome,-0.42,0.62,0.3,bowl,0.03);
+// bowl underside tapering to pedestal (lathe-ish stacked cylinders)
+const under=cyl(1.0,0.52,0.95,M.porcelain,0.38,-0.22,0,bowl,36); under.scale.set(1.02,1,0.8);
+box(1.5,1.42,0.78,M.porcelainShade,-0.02,-1.26,-0.22,bowl,0.14);   // pedestal body (back)
+box(1.4,2.2,0.1,std(0x7e97a1,0.55,0.04),-0.02,-0.8,0.14,bowl,0.04);  // recess back panel
+// side-profile porcelain cheek: bowl+pedestal silhouette, trapway in its recess window
+{ const sh=new THREE.Shape();
+  sh.moveTo(-0.78,0.46); sh.lineTo(0.72,0.46);
+  sh.quadraticCurveTo(0.98,0.3,0.86,-0.12);
+  sh.quadraticCurveTo(0.72,-0.62,0.6,-0.95);
+  sh.lineTo(0.58,-1.88); sh.lineTo(-0.72,-1.88); sh.lineTo(-0.78,0.46);
+  const hole=new THREE.Path(); const hx0=-0.62,hx1=0.44,hy0=-1.74,hy1=0.3,r=0.16;
+  hole.moveTo(hx0+r,hy0); hole.lineTo(hx1-r,hy0); hole.quadraticCurveTo(hx1,hy0,hx1,hy0+r);
+  hole.lineTo(hx1,hy1-r); hole.quadraticCurveTo(hx1,hy1,hx1-r,hy1);
+  hole.lineTo(hx0+r,hy1); hole.quadraticCurveTo(hx0,hy1,hx0,hy1-r);
+  hole.lineTo(hx0,hy0+r); hole.quadraticCurveTo(hx0,hy0,hx0+r,hy0);
+  sh.holes.push(hole);
+  const cheek=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,
+    {depth:0.16,bevelEnabled:true,bevelThickness:0.035,bevelSize:0.035,bevelSegments:2,curveSegments:20}),
+    M.porcelain);
+  cheek.position.z=0.36; cheek.castShadow=true; cheek.receiveShadow=true; bowl.add(cheek); }
+box(1.85,0.24,1.42,M.porcelainShade,0.02,-2.04,0.05,bowl,0.07);   // foot
+cyl(0.3,0.34,0.3,M.steel,-0.55,-1.98,-0.35,bowl);              // floor flange
+// connector tank->bowl
+box(0.9,0.5,1.0,M.porcelain,-0.75,0.42,-0.2,bowl,0.1);
+
+// rim jets: blue cones under rim pointing in/down + bottom jet arrow
+const jets=new THREE.Group(); bowl.add(jets);
+const jetCones=[];
+for(let i=0;i<9;i++){ const a=(i/9)*Math.PI*2;
+  const j=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.52,14),M.water);
+  j.position.set(0.55+Math.cos(a)*0.82,0.5,Math.sin(a)*0.54);
+  j.rotation.z=Math.cos(a)*2.25; j.rotation.x=-Math.sin(a)*2.25;
+  j.castShadow=false; jets.add(j); jetCones.push(j); }
+const bottomJet=new THREE.Mesh(new THREE.ConeGeometry(0.19,0.72,16),M.arrow);
+bottomJet.position.set(-0.12,0.34,0.3); bottomJet.rotation.z=-2.0; jets.add(bottomJet);
+// swirl arrows circling the bowl water
+const swirlArrows=new THREE.Group(); swirlArrows.position.set(0.55,0.64,0); bowl.add(swirlArrows);
+for(let i=0;i<3;i++){ const holder=new THREE.Group(); holder.rotation.y=i*Math.PI*2/3;
+  const arc=new THREE.Mesh(new THREE.TorusGeometry(0.66,0.05,10,36,1.75),M.arrow);
+  arc.rotation.x=Math.PI/2; arc.castShadow=false; holder.add(arc);
+  const head=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.34,12),M.arrow);
+  head.position.set(Math.cos(1.75)*0.66,0,-Math.sin(1.75)*0.66);
+  head.rotation.z=Math.PI/2; head.rotation.y=1.75; head.castShadow=false; holder.add(head);
+  swirlArrows.add(holder); }
+swirlArrows.scale.set(1.15,1,0.8);
+// swirl particles in bowl
+const swirl=[];
+for(let i=0;i<26;i++){ const p=sph(0.045,i%3?M.waterLight:M.bubble,0,0,0,bowl);
+  p.castShadow=false; swirl.push(p); }
+
+// trapway: S-curve tube on front face (cutaway diagram), shell + water core
+const trapPts=[V3(0.58,0.2,0.34),V3(0.44,-0.26,0.36),V3(0.08,-0.4,0.37),
+  V3(-0.24,-0.16,0.37),V3(-0.35,0.2,0.36),V3(-0.48,-0.3,0.35),
+  V3(-0.5,-1.05,0.34),V3(-0.47,-1.72,0.3)];
+const trapShell=tube(trapPts,0.235,M.trapShell,wc,110);
+const trapWater=tube(trapPts.map(p=>V3(p.x,p.y,p.z+0.1)),0.16,M.water,wc,110);
+const trapCurve=trapWater.curve;
+// air bubbles travelling out of trapway
+const bubbles=[];
+for(let i=0;i<14;i++){ const b=sph(0.04+(i%3)*0.012,i%2?M.bubble:M.waterLight,0,0,0,wc);
+  b.castShadow=false; bubbles.push(b); }
+// flow particles along trapway
+const flow=[];
+for(let i=0;i<30;i++){ const p=sph(0.038,i%4?M.waterLight:M.bubble,0,0,0,wc);
+  p.castShadow=false; flow.push(p); }
+
+// demo ball (flushes through trapway during siphon)
+const ballGrp=new THREE.Group(); wc.add(ballGrp);
+sph(0.23,M.ball,0,0,0,ballGrp);
+const stripe=new THREE.Mesh(new THREE.TorusGeometry(0.205,0.035,10,28),M.ballStripe);
+stripe.rotation.x=Math.PI/2.4; ballGrp.add(stripe);
+
+// ---------- camera poses / cues ----------
+const POSE={
+  WIDE:  {p:V3(0.1,0.5,11.1),  l:V3(-0.08,0.0,0),   f:44},
+  HOOK:  {p:V3(0.3,0.8,10.9),  l:V3(-0.08,0.05,0),  f:42},
+  TANK:  {p:V3(-1.0,2.0,7.7),  l:V3(-1.2,1.35,0),   f:42},
+  FLAP:  {p:V3(-0.6,1.6,6.7),  l:V3(-1.05,1.0,0.2), f:42},
+  RIM:   {p:V3(1.6,2.7,7.5),   l:V3(0.25,0.2,0.2),  f:42},
+  TRAP:  {p:V3(0.7,0.4,8.5),   l:V3(-0.1,-0.45,0.3),f:42},
+  CREST: {p:V3(-0.05,0.85,6.9),l:V3(-0.32,-0.05,0.35),f:41},
+  SIPHON:{p:V3(0.85,0.95,8.9), l:V3(-0.1,-0.3,0.25),f:42},
+  FILL:  {p:V3(-0.9,2.1,7.5),  l:V3(-1.25,1.45,0),  f:42},
+  PAYOFF:{p:V3(0.1,0.5,11.1),  l:V3(-0.08,0.0,0),   f:44},
+};
+const CUEDEF=[
+ [0,1,'HOOK','toilet'],[0,12,'HOOK','uphill'],[1,3,'TANK','gallons'],
+ [2,4,'TANK','tank'],[3,2,'FLAP','handle'],[3,7,'FLAP','flapper'],
+ [4,8,'RIM','rim jets'],[5,3,'TRAP','escape'],[5,12,'TRAP','trapway'],
+ [6,1,'CREST','rises'],[7,1,'TRAP','surge'],[8,10,'CREST','up and over'],
+ [9,3,'SIPHON','siphon'],[10,7,'SIPHON','gurgle'],[11,1,'FILL','float'],
+ [12,7,'PAYOFF','clever bend'],
+];
+const CUES=CUEDEF.map(([li,k,pose,name])=>({t:WT(li,k),pose,name}));
+window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
+const easeOutBack=u=>{const c=1.15;const back=1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);
+  const cubic=1-Math.pow(1-u,3); return cubic*0.72+back*0.28;};
+function camAt(t){
+  let i=-1; for(let j=0;j<CUES.length;j++) if(t>=CUES[j].t) i=j;
+  const cur=i>=0?POSE[CUES[i].pose]:POSE.WIDE;
+  const prev=i>0?POSE[CUES[i-1].pose]:POSE.WIDE;
+  const t0=i>=0?CUES[i].t:0;
+  const nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
+  const dur=i<=1?0.35:Math.max(0.35,Math.min(0.6,(nextT-t0)*0.45));
+  const u=clamp01((t-t0)/dur), e=easeOutBack(u);
+  const p=prev.p.clone().lerp(cur.p,e), l=prev.l.clone().lerp(cur.l,e);
+  const arc=Math.sin(clamp01(u)*Math.PI);
+  const dir=cur.p.clone().sub(prev.p); const side=V3(-dir.z,0,dir.x);
+  if(side.lengthSq()>0.001){ side.normalize(); p.addScaledVector(side,arc*Math.min(0.3,dir.length()*0.09)); }
+  p.y+=arc*0.09;
+  let f=lerp(prev.f,cur.f,clamp01(e)); f+=Math.sin(u*Math.PI)*2.4;
+  const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
+  p.z-=hold*0.15;
+  p.x+=Math.sin((t-t0)*0.85)*hold*0.09; p.y+=Math.sin((t-t0)*0.62+0.8)*hold*0.04;
+  p.x+=Math.sin(t*0.9)*0.02; p.y+=Math.sin(t*1.15+1.3)*0.015;
+  const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
+  const roll=Math.sin(clamp01(u)*Math.PI)*0.02*(dir.x>=0?1:-1)+Math.sin(t*0.55)*0.003;
+  const hook=sstep(0.02,0.42,t)*(1-sstep(0.85,1.35,t));
+  p.z-=hook*0.55; f-=hook*2.0;
+  for(const mt of[T.uphill,T.gallons,T.siphon,T.payoff]){ const dt=t-mt;
+    if(dt>0&&dt<0.55){ const amp=0.04*Math.exp(-dt*7);
+      p.x+=Math.sin(dt*55)*amp; p.y+=Math.cos(dt*47)*amp*0.7; } }
+  const loopU=sstep(CFG.duration-3.0,CFG.duration-0.9,t);
+  if(loopU>0){ p.lerp(POSE.PAYOFF.p,loopU); l.lerp(POSE.PAYOFF.l,loopU); f=lerp(f,POSE.PAYOFF.f,loopU); }
+  return {p,l,f,pulse,target:cur.l,roll};
+}
+// ---------- labels ----------
+const LABELS=[
+ {txt:'1.28 GALLONS', t0:T.gallons, t1:LE(1)+0.8, at:()=>V3(-1.4,1.9,0.5), dx:0.02,dy:-0.13,huge:true},
+ {txt:'TANK', t0:T.tank, t1:LE(2)+0.4, at:()=>V3(-2.05,2.25,0.4), dx:-0.04,dy:-0.05},
+ {txt:'FLAPPER', t0:T.flapper, t1:LE(3)+0.5, at:()=>V3(-1.0,0.85,0.6), dx:0.1,dy:0.07},
+ {txt:'RIM JETS', t0:T.rim, t1:LE(4)+0.6, at:()=>V3(1.5,0.62,0.6), dx:0.05,dy:-0.08},
+ {txt:'TRAPWAY', t0:T.trapway, t1:T.surge+1.2, at:()=>V3(0.05,-0.55,0.7), dx:0.12,dy:0.06},
+ {txt:'SIPHON', t0:T.siphon, t1:LE(9)+0.6, at:()=>V3(-0.2,0.18,0.7), dx:-0.1,dy:-0.08},
+ {txt:'FILL VALVE', t0:T.float, t1:LE(11)+0.5, at:()=>V3(-1.75,2.0,0.5), dx:-0.03,dy:-0.09},
+];
+function project(v){ const p=v.clone().project(camera);
+  return [(p.x*0.5+0.5)*W, (-p.y*0.5+0.5)*H]; }
+// ---------- update ----------
+function update(t){
+  const c=camAt(t); camera.position.copy(c.p); camera.lookAt(c.l); camera.rotateZ(c.roll||0);
+  focusLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.0);
+  focusLight.intensity=c.pulse*20;
+  camera.fov=c.f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  window.__pulse=c.pulse;
+  // flush timeline
+  const press=sstep(T.handle,T.handle+0.35,t)*(1-sstep(T.handle+1.6,T.handle+2.2,t));
+  handlePivot.rotation.z=-press*0.55;
+  const flapOpen=sstep(T.flapper-0.2,T.flapper+0.45,t)*(1-sstep(T.gurgle-0.6,T.gurgle+0.2,t));
+  flapperPivot.rotation.z=flapOpen*1.05;
+  // chain from handle arm end to flapper top (tank local)
+  const a=V3(-0.62+Math.sin(press*0.55)*0.1,0.62+press*0.22,0.55);
+  const b=V3(-0.08+Math.cos(flapOpen*1.05)*0.26,-0.68+Math.sin(flapOpen*1.05)*0.26+0.1,0.4);
+  chainLinks.forEach((l,i)=>{ const u=i/(chainLinks.length-1);
+    l.position.lerpVectors(a,b,u); l.position.y-=Math.sin(u*Math.PI)*0.1*(1-press); });
+  // tank water: full -> drains during flush -> refills at float line
+  const drain=sstep(T.gravity,T.siphon+0.8,t);
+  const refill=sstep(T.refill,T.refill+2.6,t);
+  const level=lerp(1,0.16,drain*(1-refill))+refill*0; // 1 full .. 0.16 low
+  const lvl=refill>0?lerp(0.16,1,refill):level;
+  tankWater.scale.y=Math.max(0.06,lvl); tankWater.position.y=-0.78+lvl*0.5;
+  tankWaterTop.position.y=-0.78+lvl+0.02;
+  tankWater.visible=tankWaterTop.visible=lvl>0.05;
+  // float follows level
+  floatArm.rotation.z=lerp(-0.42,0.12,clamp01((lvl-0.16)/0.84));
+  // bowl water + swirl during surge..siphon
+  const swirlU=sstep(T.rim-0.3,T.rim+0.6,t)*(1-sstep(T.gurgle,T.gurgle+0.9,t));
+  bowlWater.scale.y=1+swirlU*0.5; bowlWater.position.y=0.44+swirlU*0.05;
+  bowlWater.rotation.y=t*(0.4+swirlU*3.2);
+  jets.visible=swirlU>0.05;
+  jetCones.forEach((j,i)=>{ const s=0.62+swirlU*0.42+Math.sin(t*16+i*2.1)*0.08*swirlU;
+    j.scale.set(s,s,s); });
+  bottomJet.visible=swirlU>0.05;
+  swirlArrows.visible=swirlU>0.05; swirlArrows.rotation.y=-t*(1.2+swirlU*3.4);
+  bottomJet.position.y=0.34+Math.sin(t*7)*0.04*swirlU;
+  swirl.forEach((p,i)=>{ p.visible=swirlU>0.05;
+    const a=t*(2.2+swirlU*4.5)+i*2.4, r=0.72-((i*37)%40)/100*swirlU;
+    p.position.set(0.55+Math.cos(a)*r*1.1,0.52+Math.sin(t*9+i*1.7)*0.05,Math.sin(a)*r*0.72); });
+  // trapway water fill: partial seal -> full during surge -> seal again after gurgle
+  const fillU=0.34+0.66*sstep(T.surge-0.4,T.over,t)*(1-sstep(T.gurgle+0.2,T.gurgle+1.4,t));
+  const idx=Math.floor(fillU*trapWater.mesh.geometry.index.count);
+  trapWater.mesh.geometry.setDrawRange(0,idx);
+  trapShell.mesh.material=M.trapShell;
+  // air bubbles pushed out ahead of surge, then gurgle bubbles back
+  const airU=sstep(T.surge,T.airout+0.8,t);
+  bubbles.forEach((b,i)=>{ const u=clamp01(airU*1.25-i*0.045);
+    const gurg=sstep(T.gurgle,T.gurgle+1.1,t);
+    const uu=gurg>0?clamp01(0.95-gurg*0.8+i*0.02):u;
+    b.visible=(airU>0.02&&u<1)||gurg>0.02;
+    const p=trapCurve.getPointAt(clamp01(0.25+uu*0.72));
+    b.position.set(p.x+Math.sin(i*3.1)*0.06,p.y+Math.cos(i*2.3)*0.06,p.z+0.12); });
+  // flow particles during siphon
+  const flowU=sstep(T.over-0.3,T.siphon+0.4,t)*(1-sstep(T.gurgle-0.2,T.gurgle+0.8,t));
+  flow.forEach((p,i)=>{ p.visible=flowU>0.05;
+    const u=((t*0.55+i/flow.length)%1);
+    const pt=trapCurve.getPointAt(u);
+    p.position.set(pt.x,pt.y,pt.z+0.14); });
+  // demo ball: floats in bowl, spirals, rides trapway, gone, back for loop
+  const ballRide=sstep(T.siphon-0.5,T.gurgle-0.6,t);
+  const ballBack=sstep(CFG.duration-2.6,CFG.duration-1.2,t);
+  if(ballBack>0){ ballGrp.visible=true;
+    ballGrp.position.set(lerp(-0.75,0.55,ballBack),lerp(-1.7,0.62,ballBack),0.25); }
+  else if(ballRide<=0){ ballGrp.visible=true;
+    const a=t*(0.8+swirlU*3.6);
+    ballGrp.position.set(0.55+Math.cos(a)*0.34*(1-swirlU*0.5),
+      0.7+Math.sin(t*3.1)*0.035,0.15+Math.sin(a)*0.24); }
+  else if(ballRide<1){ ballGrp.visible=true;
+    const u=ballRide*ballRide*(3-2*ballRide);
+    const pt=trapCurve.getPointAt(clamp01(u*0.97));
+    const start=V3(0.55,0.6,0.35);
+    ballGrp.position.lerpVectors(start,pt,Math.min(1,u*3));
+    if(u>0.34) ballGrp.position.copy(pt).z+=0.12; }
+  else ballGrp.visible=false;
+  ballGrp.rotation.z=t*1.4; ballGrp.rotation.x=Math.sin(t*1.1)*0.4;
+  // lid settles for payoff loop
+  lid.position.y=1.02; // seated lid stays closed
+  sun.intensity=3.0+Math.sin(t*0.35)*0.18;
+}
+// ---------- captions + labels overlay (locked v4 style) ----------
+function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
+  let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
+  const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
+  const nxt=SEQ.find(s=>s.li===li+1);
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
+  const said=inLine.filter(s=>s.t0-0.05<=t);
+  return[li,said.length?said.at(-1).k:-1,true]; }
+function drawOverlay(t){
+  for(const L of LABELS){
+    const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
+    const [ax,ay]=project(L.at());
+    const s=Math.round(H*(L.huge?0.052:L.big?0.031:0.021));
+    octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
+    const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
+    let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;
+    px=Math.max(10,Math.min(W-pw-10,px)); py=Math.max(H*0.205,Math.min(H-ph-H*0.03,py));
+    octx.globalAlpha=a;
+    octx.strokeStyle='rgba(255,255,255,0.75)'; octx.lineWidth=Math.max(2,H*0.0016);
+    octx.beginPath(); octx.moveTo(ax,ay); octx.lineTo(px+pw/2,py+ph/2); octx.stroke();
+    octx.fillStyle=L.huge?'rgba(64,32,4,0.85)':'rgba(10,16,24,0.74)';
+    octx.beginPath(); octx.roundRect(px,py,pw,ph,ph/2); octx.fill();
+    octx.strokeStyle=L.huge?'#ffb020':'rgba(140,220,245,0.9)';
+    octx.lineWidth=Math.max(2,H*(L.huge?0.0026:0.0018)); octx.stroke();
+    octx.fillStyle='#fff'; octx.textBaseline='middle'; octx.textAlign='center';
+    octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
+    octx.globalAlpha=1;
+  }
+  { const fl=t-T.uphill;
+    if(fl>=-0.02&&fl<1.15){ const a=sstep(-0.02,0.10,fl)*(1-sstep(0.88,1.15,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.072*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText('IT PULLS WATER UPHILL').width>W*0.94&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.42;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText('IT PULLS WATER UPHILL',W/2,H*0.66); octx.strokeText('IT PULLS WATER UPHILL',W/2,H*0.66);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText('IT PULLS WATER UPHILL',W/2,H*0.66);
+      octx.restore(); octx.textAlign='left'; } }
+  const [li,wi,show]=captionAt(t); if(!show||li<0) return;
+  const words=LINES[li]; const chunks=[]; let ci=0;
+  while(ci<words.length){ let n=Math.min(3,words.length-ci);
+    if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
+  const cur=chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1);
+  const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
+  const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
+  let size=Math.round(H*0.048);
+  const setFont=()=>{octx.font=`${size}px Anton,"Arial Narrow",sans-serif`;};
+  setFont();
+  const sp=()=>octx.measureText(' ').width*1.7;
+  let total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1);
+  while(total>W*0.80&&size>20){ size-=4; setFont();
+    total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1); }
+  octx.textBaseline='middle'; octx.lineJoin='round'; octx.miterLimit=2;
+  let x=W/2-total/2; const y=H*0.145;
+  chunkWords.forEach((wd,n)=>{
+    const k=cur[0]+n, active=(k===wi);
+    const wStart=(SEQ.find(s2=>s2.li===li&&s2.k===k)||{t0:t}).t0;
+    const scale=active?1.07+0.11*Math.exp(-Math.max(0,t-wStart)*9):1.0;
+    octx.save(); octx.translate(x+octx.measureText(wd).width/2,y); octx.scale(scale,scale);
+    octx.textAlign='center';
+    octx.shadowColor=active?'rgba(255,30,30,0.95)':'rgba(220,20,20,0.75)';
+    octx.shadowBlur=size*(active?0.42:0.30); octx.shadowOffsetX=size*0.045; octx.shadowOffsetY=size*0.045;
+    octx.strokeStyle='#000'; octx.lineWidth=size*0.20;
+    octx.strokeText(wd,0,0); octx.strokeText(wd,0,0);
+    octx.shadowColor='transparent'; octx.fillStyle='#fff'; octx.fillText(wd,0,0);
+    octx.restore(); octx.textAlign='left';
+    x+=octx.measureText(wd).width+sp(); });
+}
+const grainC=document.createElement('canvas');
+{ grainC.width=grainC.height=256; const g=grainC.getContext('2d');
+  const img=g.createImageData(256,256);
+  for(let i=0;i<img.data.length;i+=4){ const v=110+((i*2654435761)%90);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
+  g.putImageData(img,0,0); }
+function drawFrame(t){
+  update(t);
+  renderer.setRenderTarget(null); renderer.render(scene,camera);
+  octx.globalAlpha=1;
+  try{ octx.filter='saturate(1.05) contrast(1.08) brightness(0.99)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(6,8,12,${0.34+0.20*(window.__pulse||0)})`);
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
+  { const fi=Math.round(t*CFG.fps), ox=(fi*73)%256, oy=(fi*149)%256;
+    octx.globalAlpha=0.045; octx.globalCompositeOperation='overlay';
+    for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
+  const fade=(1-sstep(0,0.12,t));
+  if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
+  drawOverlay(t);
+}
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
+  try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
+setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
+window.__info={fps:CFG.fps,frames:FRAMES,width:CFG.width,height:CFG.height,
+  duration:CFG.duration,voiceOffset:CFG.voiceOffset,estimatedTiming:false};
+window.__frame=(i,type='image/jpeg',q=0.95)=>{drawFrame(i/CFG.fps);return out.toDataURL(type,q);};
+window.__ready=true;
+if(!RENDER){ let t0=parseFloat(Q.get('t')||'1');
+  const loop=now=>{drawFrame((t0+now/1000)%CFG.duration);requestAnimationFrame(loop);};
+  requestAnimationFrame(loop); }
+</script></body></html>

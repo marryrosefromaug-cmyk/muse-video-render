@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>Why Does a Pressure Cooker Whistle?</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block;background:#000}
+#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Pressure Cooker Chain — test proof. One continuous scene, zero cuts.
+   ALL materials opaque. Locked v4 captions. Numbers: 100C / 121C only. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:0,width:1080,height:1920,voiceOffset:0.4};
+const RENDER=Q.has('render');
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+let LINES=[],SEQ=[];
+{ const r=await fetch('build/words.json'); const d=await r.json();
+  LINES=d.lines.map(l=>l.split(/\s+/)); let wi=0;
+  LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++]; if(s)SEQ.push({li,k,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});})); }
+CFG.duration=Math.ceil((SEQ.at(-1).t1+1.4)*2)/2;
+const FRAMES=Math.round(CFG.duration*CFG.fps);
+const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
+const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
+const T={ steam:WT(0,8), water:WT(1,3), refuses:WT(1,5), gasket:WT(2,4), trapped:WT(2,9),
+  pushes:WT(3,2), bubbles:WT(3,8), lifts:WT(4,2), hundred:WT(4,6), twentyone:WT(4,10),
+  hotter:WT(5,4), faster:WT(5,10), climbing:WT(6,4), valve:WT(7,3), whistle:WT(7,7),
+  hiss:WT(8,1), capping:WT(8,5), foam:WT(9,2), blocks:WT(9,3), plug:WT(10,2),
+  sideways:WT(10,10), locked:WT(11,4), purpose:WT(12,11), never:WT(13,6) };
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05; renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x1a2027);
+scene.fog=new THREE.Fog(0x1a2027,16,34);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.55; }
+const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,60);
+const out=document.getElementById('out'), octx=out.getContext('2d');
+let W=720,H=1280;
+function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
+  const rs=parseFloat(Q.get('rs')||'0.75');
+  renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);
+  out.width=W; out.height=H; }
+
+function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+const steelT=canvasTex(256,512,(g,w,h)=>{ g.fillStyle='#b4bcc2'; g.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){ const x=(i*173)%w;
+    g.strokeStyle=`rgba(${130+(i*37)%80},${138+(i*29)%80},${148+(i*41)%80},0.35)`;
+    g.beginPath(); g.moveTo(x,(i*271)%h); g.lineTo(x,((i*271)%h)+40+(i%70)); g.stroke(); } });
+const tileT=canvasTex(512,512,(g,w,h)=>{ g.fillStyle='#7d8b8f'; g.fillRect(0,0,w,h);
+  for(let y=0;y<8;y++)for(let x=0;x<4;x++){ const v=92+((x*31+y*17)%24);
+    g.fillStyle=`rgb(${v},${v+26},${v+32})`; g.fillRect(x*128+3,y*64+3,122,58); } });
+tileT.repeat.set(3,2);
+const woodT=canvasTex(512,256,(g,w,h)=>{ g.fillStyle='#7a5638'; g.fillRect(0,0,w,h);
+  for(let i=0;i<90;i++){ g.strokeStyle=`rgba(${90+(i*37)%60},${58+(i*29)%38},30,0.32)`;
+    g.lineWidth=2+(i%3); g.beginPath(); g.moveTo(0,(i*53)%h);
+    g.bezierCurveTo(w*0.3,(i*53)%h+8,w*0.7,(i*53)%h-8,w,(i*53)%h); g.stroke(); } });
+woodT.repeat.set(2,1);
+const std=(c,r=0.6,m=0.2,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
+const M={
+  steel:std(0xd2dae0,0.32,0.85,{map:steelT}),
+  steelIn:std(0xb4bec6,0.42,0.8,{map:steelT,side:THREE.DoubleSide}),
+  dark:std(0x2c3238,0.55,0.6),
+  black:std(0x1c2126,0.6,0.3),
+  tile:std(0xffffff,0.85,0.05,{map:tileT}),
+  wood:std(0xffffff,0.8,0.02,{map:woodT}),
+  ceramic:std(0xe8e2d4,0.35,0.05),
+  red:std(0xc22a1c,0.5,0.3),
+  gasket:std(0xd84e26,0.65,0.05,{emissive:0x7a1e02,emissiveIntensity:0.25}),
+  cutEdge:std(0xe86a17,0.5,0.2,{emissive:0xa83e00,emissiveIntensity:0.35}),
+  water:std(0x1a7a96,0.3,0.1,{emissive:0x064a63,emissiveIntensity:0.5,side:THREE.DoubleSide}),
+  waterHot:std(0x2a9ab8,0.3,0.1,{emissive:0x0a6a8a,emissiveIntensity:0.8,side:THREE.DoubleSide}),
+  steam:std(0xd6e6f0,0.95,0,{emissive:0x8fb2c9,emissiveIntensity:0.35}),
+  bubble:std(0xcfeef8,0.4,0.05,{emissive:0x5fb6d6,emissiveIntensity:0.5}),
+  arrow:std(0xffb020,0.45,0.1,{emissive:0xcc7700,emissiveIntensity:0.9}),
+  flame:std(0x0a44cc,0.5,0,{emissive:0x0638b8,emissiveIntensity:1.25}),
+  flameIn:std(0x2288ee,0.5,0,{emissive:0x0a66dd,emissiveIntensity:1.35}),
+  carrot:std(0xe07828,0.6,0.02), potato:std(0xe2cc9c,0.75,0.02),
+  pea:std(0x4a9a3a,0.7,0.02), lentil:std(0xc96a34,0.7,0.02),
+  brass:std(0x9a7a3a,0.45,0.85), iron:std(0x2e3339,0.55,0.75),
+  foam:std(0xf4f7f5,0.95,0,{emissive:0xb9c9c2,emissiveIntensity:0.25}),
+  gaugeFace:std(0xf2f0e6,0.5,0.05), green:std(0x3f7d3a,0.8,0.02),
+  thermoRed:std(0xd83a26,0.45,0.1,{emissive:0x9a1402,emissiveIntensity:0.7}),
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
+  const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=28){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),mat);
+  m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+
+scene.add(new THREE.HemisphereLight(0xdfeaf2,0x2a241c,1.15));
+const sun=new THREE.DirectionalLight(0xfff1da,3.0);
+sun.position.set(4.5,7,6); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-6; sun.shadow.camera.right=6;
+sun.shadow.camera.top=7; sun.shadow.camera.bottom=-5; sun.shadow.bias=-0.0004;
+scene.add(sun);
+const fill=new THREE.PointLight(0xbfd9ea,24,18,1.8); fill.position.set(-3.5,1.5,5); scene.add(fill);
+const focusLight=new THREE.PointLight(0xffffff,0,9,1.9); scene.add(focusLight);
+const flameLight=new THREE.PointLight(0x5ab8ff,8,6,1.8); flameLight.position.set(0,-1.5,1.2); scene.add(flameLight);
+
+// ---------- kitchen set ----------
+box(11,8,0.3,M.tile,0,1.2,-2.4);
+box(11,0.35,5,M.wood,0,-2.05,0.2);
+box(11,3.2,0.3,M.wood,0,-4.0,2.2);
+for(const x of[-3.5,3.6]) box(1.7,1.15,0.5,M.wood,x,3.0,-2.05,scene,0.03);
+cyl(0.22,0.17,0.34,M.red,3.2,-1.7,-0.8);
+for(let i=0;i<7;i++){ const leaf=sph(0.16,M.green,3.2+Math.sin(i*2.4)*0.2,-1.33+(i%3)*0.13,-0.8+Math.cos(i*2.4)*0.16);
+  leaf.scale.y=1.5; }
+cyl(0.17,0.15,0.3,M.ceramic,-3.25,-1.72,-0.5);
+// hanging utensils left
+for(let i=0;i<3;i++){ const x=-3.1+i*0.45;
+  cyl(0.025,0.025,0.9,M.steel,x,1.55,-2.1,scene,10);
+  sph(0.11,M.steel,x,1.05,-2.1).scale.set(1,1.35,0.4); }
+// stovetop
+box(4.6,0.22,3.4,M.black,0,-1.78,0.15,scene,0.04);
+for(const [bx,bz,br] of [[0,0.15,1.05],[-1.75,0.15,0.55],[1.75,0.15,0.55]]){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(br,0.07,10,44),M.iron);
+  ring.rotation.x=Math.PI/2; ring.position.set(bx,-1.64,bz); ring.castShadow=true; scene.add(ring);
+  cyl(br*0.55,br*0.62,0.1,M.dark,bx,-1.66,bz,scene,32); }
+for(let i=0;i<4;i++){ const knob=cyl(0.13,0.13,0.1,M.dark,-1.35+i*0.9,-1.95,1.92,scene,20);
+  knob.rotation.x=Math.PI/2; box(0.04,0.14,0.05,M.red,-1.35+i*0.9,-1.88,1.98); }
+// blue flames under cooker
+const flames=[];
+for(let i=0;i<18;i++){ const a=i/18*Math.PI*2;
+  const f=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.27,10),i%2?M.flame:M.flameIn);
+  f.position.set(Math.sin(a)*0.82,-1.54,0.15+Math.cos(a)*0.82); scene.add(f); flames.push(f); }
+
+// ---------- pressure cooker (front wedge cutaway) ----------
+const cooker=new THREE.Group(); cooker.position.set(0,-0.15,0.15); scene.add(cooker);
+const WEDGE=0.62; // half-angle of front opening
+function shell(r,h,y,mat,parent=cooker){
+  const geo=new THREE.CylinderGeometry(r,r,h,64,1,true,WEDGE,Math.PI*2-WEDGE*2);
+  const m=new THREE.Mesh(geo,mat); m.position.y=y; m.castShadow=true; m.receiveShadow=true;
+  parent.add(m); return m; }
+shell(1.32,2.0,0,M.steelIn);
+shell(1.26,1.94,0,M.steelIn);
+const base=new THREE.Mesh(new THREE.CylinderGeometry(1.32,1.2,0.22,48,1,false,WEDGE,Math.PI*2-WEDGE*2),M.steelIn);
+base.position.y=-1.05; base.castShadow=true; base.receiveShadow=true; cooker.add(base);
+// cut edges (orange diagram lines) at wedge sides
+for(const s of[-1,1]){ const a=s*WEDGE;
+  const e=box(0.045,2.0,0.07,M.cutEdge,Math.sin(a)*1.3,0,Math.cos(a)*1.3,cooker);
+  e.rotation.y=a; }
+// side handles
+for(const s of[-1,1]){ const h=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.075,12,28,Math.PI),M.black);
+  h.position.set(s*1.42,0.55,0); h.rotation.z=s>0?-Math.PI/2:Math.PI/2; h.castShadow=true; cooker.add(h);
+  box(0.22,0.18,0.3,M.steel,s*1.34,0.88,0,cooker,0.03); box(0.22,0.18,0.3,M.steel,s*1.34,0.22,0,cooker,0.03); }
+// water + food inside
+const water=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,0.85,48,1,false,WEDGE,Math.PI*2-WEDGE*2),M.water);
+water.position.y=-0.5; water.castShadow=true; water.receiveShadow=true; cooker.add(water);
+const foodGrp=new THREE.Group(); cooker.add(foodGrp);
+for(let i=0;i<26;i++){ const a=i*2.39, r=0.25+(i%5)*0.18;
+  const chunk=box(0.17,0.13,0.15,i%3?M.carrot:M.potato,Math.sin(a)*r,-0.12+((i*7)%3)*0.07,Math.cos(a)*r,foodGrp,0.04);
+  chunk.rotation.y=i*1.4; chunk.rotation.z=(i%4)*0.2; }
+for(let i=0;i<30;i++){ const a=i*2.71+0.6, r=0.15+(i%6)*0.16;
+  sph(0.055,i%2?M.pea:M.lentil,Math.sin(a)*r,-0.06+((i*5)%3)*0.05,Math.cos(a)*r,foodGrp); }
+// bubbles in water
+const bubbles=[];
+for(let i=0;i<34;i++){ const a=-0.5+(i%9)*0.125, r=0.45+(i%5)*0.15;
+  const b=sph(0.024+(i%4)*0.012,M.bubble,Math.sin(a)*r,-0.85,Math.cos(a)*r,cooker);
+  b.castShadow=false; bubbles.push({m:b,x:Math.sin(a)*r,z:Math.cos(a)*r,ph:(i*0.37)%1,sp:0.5+(i%5)*0.16}); }
+// steam particles above water, inside
+const steamIn=[];
+for(let i=0;i<26;i++){ const a=i*2.5, r=0.2+(i%5)*0.2;
+  const s=sph(0.045+(i%3)*0.02,M.steam,Math.sin(a)*r,0.2,Math.cos(a)*r,cooker);
+  s.castShadow=false; steamIn.push({m:s,x:Math.sin(a)*r,z:Math.cos(a)*r,ph:(i*0.29)%1}); }
+// pressure arrows pushing down on water
+const arrows=new THREE.Group(); cooker.add(arrows);
+for(let i=0;i<5;i++){ const x=-0.8+i*0.4, g=new THREE.Group(); g.position.set(x,0.62,0.25);
+  cyl(0.045,0.045,0.42,M.arrow,0,0.18,0,g,12);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.3,16),M.arrow);
+  cone.rotation.x=Math.PI; cone.position.y=-0.16; cone.castShadow=true; g.add(cone);
+  arrows.add(g); }
+arrows.visible=false;
+
+// ---------- lid ----------
+const lid=new THREE.Group(); lid.position.y=1.02; cooker.add(lid);
+{ const domeGeo=new THREE.SphereGeometry(1.34,64,24,WEDGE,Math.PI*2-WEDGE*2,0,Math.PI*0.42);
+  const dome=new THREE.Mesh(domeGeo,M.steelIn); dome.scale.y=0.62; dome.position.y=0.06;
+  dome.castShadow=true; lid.add(dome); }
+shell(1.34,0.34,0.05,M.steelIn,lid);
+for(const s of[-1,1]){ const a=s*WEDGE;
+  const e=box(0.045,0.4,0.07,M.cutEdge,Math.sin(a)*1.32,0.08,Math.cos(a)*1.32,lid); e.rotation.y=a; }
+// gasket ring under lid rim (visible in wedge)
+{ const pts=[]; for(let i=0;i<=48;i++){ const a=WEDGE+(Math.PI*2-WEDGE*2)*i/48;
+    pts.push(V3(Math.sin(a)*1.27,-0.06,Math.cos(a)*1.27)); }
+  const gasket=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),64,0.058,10),M.gasket);
+  gasket.castShadow=true; lid.add(gasket); }
+// top handle bar
+box(1.5,0.13,0.3,M.black,0,1.0,-0.2,lid,0.05);
+for(const s of[-1,1]) box(0.16,0.52,0.24,M.steel,s*0.62,0.72,-0.2,lid,0.03);
+// vent pipe + weighted valve (right of centre)
+const ventGrp=new THREE.Group(); ventGrp.position.set(0.52,0.52,0.28); lid.add(ventGrp);
+cyl(0.09,0.11,0.34,M.brass,0,0.1,0,ventGrp,20);
+const valve=new THREE.Group(); valve.position.y=0.3; ventGrp.add(valve);
+cyl(0.17,0.2,0.24,M.black,0,0.1,0,valve,24);
+cyl(0.2,0.2,0.07,M.red,0,0.25,0,valve,24);
+sph(0.07,M.steel,0,0.32,0,valve);
+// safety plug (left of vent)
+const plugGrp=new THREE.Group(); plugGrp.position.set(-0.52,0.5,0.3); lid.add(plugGrp);
+cyl(0.13,0.15,0.16,M.brass,0,0.02,0,plugGrp,20);
+const plugCap=cyl(0.1,0.12,0.14,M.red,0,0.16,0,plugGrp,20);
+// lock pin front-right of rim
+const lockGrp=new THREE.Group(); lockGrp.position.set(0.95,0.12,0.95); lid.add(lockGrp);
+box(0.3,0.34,0.22,M.steel,0,0,0,lockGrp,0.04);
+const lockPin=cyl(0.045,0.045,0.22,M.red,0,0.26,0,lockGrp,16);
+// pressure gauge on lid left
+const gauge=new THREE.Group(); gauge.position.set(-1.08,0.5,0.82); gauge.rotation.x=-0.35; gauge.rotation.y=0.42; gauge.scale.setScalar(1.18); lid.add(gauge);
+cyl(0.3,0.3,0.12,M.iron,0,0,0,gauge,36).rotation.x=Math.PI/2;
+cyl(0.26,0.26,0.13,M.gaugeFace,0,0,0.01,gauge,36).rotation.x=Math.PI/2;
+for(let i=0;i<=6;i++){ const a=Math.PI*0.75-i*(Math.PI*1.5/6);
+  box(0.025,0.07,0.02,i>=5?M.red:M.dark,Math.sin(a)*0.2,Math.cos(a)*0.2,0.085,gauge).rotation.z=-a; }
+const needle=box(0.035,0.22,0.02,M.red,0,0.07,0.09,gauge);
+needle.geometry.translate(0,0.05,0); needle.position.set(0,0,0.09);
+sph(0.045,M.dark,0,0,0.1,gauge);
+// thermometer right side of cooker
+const thermo=new THREE.Group(); thermo.position.set(1.85,-0.5,0.55); scene.add(thermo);
+box(0.34,2.5,0.12,M.wood,0,0.35,-0.09,thermo,0.04);
+cyl(0.05,0.05,2.1,M.ceramic,0,0.45,-0.02,thermo,16);
+const thermoCol=cyl(0.062,0.062,1.0,M.thermoRed,0,0,0.045,thermo,12);
+sph(0.15,M.thermoRed,0,-0.72,0.045,thermo);
+for(let i=0;i<9;i++) box(i%4===0?0.16:0.1,0.025,0.03,M.dark,0.13,-0.55+i*0.26,0.02,thermo);
+// steam jet from valve
+const jet=[];
+for(let i=0;i<44;i++){ const s=sph(0.09+(i%4)*0.035,M.steam,0,0,0,scene);
+  s.castShadow=false; jet.push({m:s,ph:(i*0.31)%1,ang:i*2.4}); }
+// side release jet (gasket sideways)
+const sideJet=[];
+for(let i=0;i<28;i++){ const s=sph(0.085+(i%3)*0.03,M.steam,0,0,0,scene);
+  s.castShadow=false; sideJet.push({m:s,ph:(i*0.37)%1,ang:i*2.1}); }
+// foam blob over vent
+const foamGrp=new THREE.Group(); foamGrp.position.set(0.52,1.8,0.43); scene.add(foamGrp);
+for(let i=0;i<16;i++){ const a=i*2.4, r=(i%4)*0.09;
+  sph(0.11+(i%3)*0.045,M.foam,Math.sin(a)*r,((i*7)%3)*0.09,Math.cos(a)*r,foamGrp); }
+foamGrp.visible=false;
+
+// ---------- camera poses / cues ----------
+const POSE={
+  WIDE:  {p:V3(0,0.55,10.6),  l:V3(0,-0.25,0),   f:44},
+  HOOK:  {p:V3(0,0.5,7.4),    l:V3(0,-0.1,0.1),  f:43},
+  WATER: {p:V3(0,0.35,5.9),   l:V3(0,-0.45,0.2), f:42},
+  SEAL:  {p:V3(2.4,1.8,6.4),  l:V3(0.2,0.7,0.2), f:42},
+  PRESSURE:{p:V3(0,0.75,6.1), l:V3(0,-0.2,0.2),  f:42},
+  TEMP:  {p:V3(1.7,0.7,6.6),  l:V3(0.85,-0.1,0.3),f:42},
+  FOOD:  {p:V3(-0.4,0.5,5.7), l:V3(0,-0.5,0.2),  f:42},
+  CLIMB: {p:V3(-2.3,1.6,6.4), l:V3(-0.45,0.65,0.3),f:42},
+  VALVE: {p:V3(1.8,2.2,6.3),  l:V3(0.4,1.15,0.3),f:42},
+  BLOCKED:{p:V3(1.8,2.2,6.3), l:V3(0.4,1.15,0.3),f:42},
+  SAFETY:{p:V3(-2.1,2.0,6.4), l:V3(-0.35,1.05,0.3),f:42},
+  LOCK:  {p:V3(2.8,1.5,5.2),  l:V3(0.85,0.95,0.7),f:42},
+  PAYOFF:{p:V3(0,0.55,10.6),  l:V3(0,-0.25,0),   f:44},
+};
+const CUEDEF=[
+ [0,2,'HOOK','cooker'],[0,8,'HOOK','steam'],[1,3,'WATER','water'],[1,5,'WATER','refuses'],
+ [2,4,'SEAL','gasket'],[2,9,'SEAL','trapped'],[3,2,'PRESSURE','pushes'],[3,8,'PRESSURE','bubbles'],
+ [4,6,'TEMP','hundred'],[4,10,'TEMP','twenty-one'],[5,4,'FOOD','hotter'],[5,10,'FOOD','faster'],
+ [6,4,'CLIMB','climbing'],[7,3,'VALVE','valve'],[7,7,'VALVE','whistle'],[8,5,'VALVE','capping'],
+ [9,2,'BLOCKED','foam'],[9,3,'BLOCKED','blocks'],[10,2,'SAFETY','safety plug'],
+ [10,10,'SAFETY','sideways'],[11,4,'LOCK','locked'],[12,3,'PAYOFF','whistle'],
+ [12,11,'PAYOFF','purpose'],[13,6,'PAYOFF','never'],
+];
+const CUES=CUEDEF.map(([li,k,pose,name])=>({t:WT(li,k),pose,name}));
+window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
+const easeOutBack=u=>{const c=1.15;const back=1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);
+  const cubic=1-Math.pow(1-u,3); return cubic*0.72+back*0.28;};
+function camAt(t){
+  let i=-1; for(let j=0;j<CUES.length;j++) if(t>=CUES[j].t) i=j;
+  const cur=i>=0?POSE[CUES[i].pose]:POSE.WIDE;
+  const prev=i>0?POSE[CUES[i-1].pose]:POSE.WIDE;
+  const t0=i>=0?CUES[i].t:0;
+  const nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
+  const dur=i<=1?0.35:Math.max(0.35,Math.min(0.6,(nextT-t0)*0.45));
+  const u=clamp01((t-t0)/dur), e=easeOutBack(u);
+  const p=prev.p.clone().lerp(cur.p,e), l=prev.l.clone().lerp(cur.l,e);
+  const arc=Math.sin(clamp01(u)*Math.PI);
+  const dir=cur.p.clone().sub(prev.p); const side=V3(-dir.z,0,dir.x);
+  if(side.lengthSq()>0.001){ side.normalize(); p.addScaledVector(side,arc*Math.min(0.34,dir.length()*0.10)); }
+  p.y+=arc*0.10;
+  let f=lerp(prev.f,cur.f,clamp01(e)); f+=Math.sin(u*Math.PI)*2.6;
+  const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
+  p.z-=hold*0.16;
+  p.x+=Math.sin((t-t0)*0.85)*hold*0.10; p.y+=Math.sin((t-t0)*0.62+0.8)*hold*0.045;
+  p.x+=Math.sin(t*0.9)*0.022; p.y+=Math.sin(t*1.15+1.3)*0.016;
+  const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
+  const roll=Math.sin(clamp01(u)*Math.PI)*0.022*(dir.x>=0?1:-1)+Math.sin(t*0.55)*0.0035;
+  const hook=sstep(0.02,0.42,t)*(1-sstep(0.85,1.35,t));
+  p.z-=hook*0.65; f-=hook*2.2;
+  for(const mt of[T.refuses,T.twentyone,T.whistle,T.purpose]){ const dt=t-mt;
+    if(dt>0&&dt<0.55){ const amp=0.04*Math.exp(-dt*7);
+      p.x+=Math.sin(dt*55)*amp; p.y+=Math.cos(dt*47)*amp*0.7; } }
+  const loopU=sstep(CFG.duration-3.0,CFG.duration-0.9,t);
+  if(loopU>0){ p.lerp(POSE.PAYOFF.p,loopU); l.lerp(POSE.PAYOFF.l,loopU); f=lerp(f,POSE.PAYOFF.f,loopU); }
+  return {p,l,f,pulse,target:cur.l,roll};
+}
+// ---------- labels ----------
+const LABELS=[
+ {txt:'GASKET SEAL', t0:T.gasket, t1:LE(2)+0.2, at:()=>V3(0.95,0.95,1.0), dx:0.1,dy:-0.05},
+ {txt:'TRAPPED STEAM', t0:T.trapped, t1:T.bubbles+0.4, at:()=>V3(0,0.55,0.5), dx:0,dy:-0.16},
+ {txt:'100°C', t0:T.hundred, t1:T.twentyone+0.9, at:()=>V3(1.85,-0.15,0.6), dx:0.13,dy:0.02},
+ {txt:'121°C', t0:T.twentyone, t1:LE(5)+0.3, at:()=>V3(0,0.15,0.6), dx:0,dy:-0.2,huge:true},
+ {txt:'WEIGHTED VALVE', t0:T.valve, t1:T.capping+0.6, at:()=>V3(0.52,2.0,0.45), dx:0.05,dy:-0.13},
+ {txt:'SAFETY PLUG', t0:T.plug, t1:LE(10)+0.2, at:()=>V3(-0.52,1.95,0.45), dx:-0.06,dy:-0.13},
+ {txt:'LID LOCKED', t0:T.locked, t1:LE(11)+0.3, at:()=>V3(0.95,1.3,1.05), dx:0.08,dy:-0.1},
+];
+function project(v){ const p=v.clone().project(camera);
+  return [(p.x*0.5+0.5)*W, (-p.y*0.5+0.5)*H]; }
+// ---------- update ----------
+function update(t){
+  const c=camAt(t); camera.position.copy(c.p); camera.lookAt(c.l); camera.rotateZ(c.roll||0);
+  focusLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.0);
+  focusLight.intensity=c.pulse*22;
+  camera.fov=c.f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  window.__pulse=c.pulse;
+  // flames flicker always
+  flames.forEach((f,i)=>{ const s=1+Math.sin(t*17+i*2.3)*0.28; f.scale.set(1,s,1); });
+  flameLight.intensity=7+Math.sin(t*13)*1.6;
+  // pressure level 0..1 across story
+  let press=0.12*sstep(LS(2),T.trapped,t)
+    +0.55*sstep(T.pushes,T.twentyone,t)
+    +0.33*sstep(T.climbing,T.valve,t);
+  press-=0.25*sstep(T.valve,T.capping+0.8,t);           // valve caps it
+  press+=0.3*sstep(T.blocks,T.plug,t);                  // blocked vent climbs again
+  press-=0.55*sstep(T.plug,T.sideways+0.6,t);           // safety release
+  press-=0.3*sstep(LS(12),LE(13),t);                    // payoff settles
+  press=Math.max(0.04,Math.min(1,press));
+  // gauge needle + thermometer column
+  needle.rotation.z=lerp(2.35,-2.35,press);
+  const tempU=sstep(T.hundred,T.twentyone+0.8,t)*(1-0.55*sstep(LS(12),LE(13),t));
+  const colH=0.55+tempU*1.35;
+  thermoCol.scale.y=colH; thermoCol.position.y=-0.72+colH/2+0.05;
+  // gasket highlight on seal + safety beats
+  const gGlow=Math.max(sstep(T.gasket-0.2,T.gasket+0.3,t)*(1-sstep(T.pushes,T.bubbles,t)),
+    sstep(WT(10,7)-0.2,WT(10,7)+0.3,t)*(1-sstep(LS(11),T.locked,t)));
+  M.gasket.emissiveIntensity=0.25+gGlow*(1.1+Math.sin(t*10)*0.35);
+  // arrows on pressure beat
+  arrows.visible=t>=T.pushes-0.2&&t<LS(4)+0.4;
+  if(arrows.visible) arrows.children.forEach((g,i)=>{
+    g.position.y=0.62+Math.sin(t*6+i*1.2)*0.07-0.12*sstep(T.pushes,T.bubbles,t); });
+  // bubbles: suppressed under pressure, fast when hotter
+  const bubSpeed=0.25+0.9*sstep(T.hundred,T.faster,t)-0.35*sstep(T.pushes,T.bubbles,t)
+    +0.5*sstep(T.hotter,T.faster,t);
+  bubbles.forEach(b=>{ const ph=(b.ph+t*0.14*bubSpeed*b.sp)%1;
+    b.m.position.y=-0.88+ph*0.78;
+    const s=(0.55+ph*0.8)*(t>=T.pushes&&t<T.hundred?0.55:1); b.m.scale.set(s,s,s); });
+  water.material=t>=T.hotter?M.waterHot:M.water;
+  foodGrp.position.y=Math.sin(t*3.2)*0.02*(0.4+press);
+  foodGrp.rotation.y=Math.sin(t*0.7)*0.05;
+  // steam inside: denser as pressure builds
+  const steamU=0.25+0.75*sstep(T.trapped,T.twentyone,t);
+  steamIn.forEach(s=>{ const ph=(s.ph+t*0.16*(0.5+press))%1;
+    s.m.visible=ph<steamU;
+    s.m.position.y=0.05+ph*0.8;
+    s.m.position.x=s.x+Math.sin(t*2+s.ph*9)*0.06*ph;
+    const sc=0.55+ph*0.95; s.m.scale.set(sc,sc*1.7,sc); });
+  // cooker shake at climbing / blocked
+  const shake=Math.max(sstep(T.climbing-0.3,T.climbing+0.4,t)*(1-sstep(T.valve,T.whistle,t)),
+    sstep(T.blocks,T.plug,t)*(1-sstep(T.plug,T.sideways,t)));
+  cooker.position.x=Math.sin(t*46)*0.02*shake;
+  cooker.rotation.z=Math.sin(t*39)*0.008*shake;
+  // valve lifts at whistle, rattles while venting, settles at payoff
+  const ventU=sstep(T.valve+0.15,T.whistle,t)*(1-sstep(T.foam-0.3,T.blocks,t))
+    +0.55*sstep(T.purpose-2.2,T.purpose,t)*(1-sstep(LS(13)+0.6,LE(13),t));
+  valve.position.y=0.3+ventU*0.16+Math.sin(t*34)*0.02*ventU;
+  valve.rotation.z=Math.sin(t*27)*0.06*ventU;
+  // steam jet from valve
+  const jetU=Math.min(1,ventU*1.4);
+  jet.forEach(j=>{ const ph=(j.ph+t*0.85)%1;
+    j.m.visible=jetU>0.05&&ph<jetU;
+    const spread=ph*0.4;
+    j.m.position.set(0.52+Math.sin(j.ang)*spread*0.5,1.98+Math.pow(ph,0.75)*1.85,0.43+Math.cos(j.ang)*spread*0.38);
+    const sc=0.8+ph*2.6; j.m.scale.set(sc,sc*1.3,sc); });
+  // foam blocks vent (imagined moment), melts away at safety
+  const foamU=sstep(T.foam-0.2,T.blocks+0.4,t)*(1-sstep(T.plug,T.sideways,t));
+  foamGrp.visible=foamU>0.03;
+  foamGrp.scale.setScalar(0.38+0.58*foamU);
+  foamGrp.position.y=1.8+Math.sin(t*8)*0.02*foamU;
+  // safety plug pops + side gasket release
+  const safeU=sstep(T.plug+0.1,T.sideways-0.4,t)*(1-sstep(LS(11),T.locked,t));
+  plugCap.position.y=0.16+safeU*0.3; plugCap.rotation.z=safeU*0.7;
+  sideJet.forEach(j=>{ const ph=(j.ph+t*0.8)%1;
+    j.m.visible=safeU>0.05&&ph<safeU;
+    j.m.position.set(-1.2-ph*1.9,0.92+ph*0.5+Math.sin(j.ang)*0.16*ph,0.72+Math.cos(j.ang)*0.22*ph);
+    const sc=0.5+ph*2.0; j.m.scale.set(sc*1.3,sc,sc); });
+  // lock pin up while pressurised, drops at payoff end
+  lockPin.position.y=0.26+0.12*sstep(T.trapped,T.twentyone,t)*(1-sstep(LS(13),LE(13),t));
+  sun.intensity=3.0+Math.sin(t*0.35)*0.2;
+}
+// ---------- captions + labels overlay (locked v4 style) ----------
+function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
+  let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
+  const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
+  const nxt=SEQ.find(s=>s.li===li+1);
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
+  const said=inLine.filter(s=>s.t0-0.05<=t);
+  return[li,said.length?said.at(-1).k:-1,true]; }
+function drawOverlay(t){
+  for(const L of LABELS){
+    const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
+    const [ax,ay]=project(L.at());
+    const s=Math.round(H*(L.huge?0.052:L.big?0.031:0.021));
+    octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
+    const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
+    let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;
+    px=Math.max(10,Math.min(W-pw-10,px)); py=Math.max(H*0.205,Math.min(H-ph-H*0.03,py));
+    octx.globalAlpha=a;
+    octx.strokeStyle='rgba(255,255,255,0.75)'; octx.lineWidth=Math.max(2,H*0.0016);
+    octx.beginPath(); octx.moveTo(ax,ay); octx.lineTo(px+pw/2,py+ph/2); octx.stroke();
+    octx.fillStyle=L.huge?'rgba(64,32,4,0.85)':'rgba(10,16,24,0.74)';
+    octx.beginPath(); octx.roundRect(px,py,pw,ph,ph/2); octx.fill();
+    octx.strokeStyle=L.huge?'#ffb020':'rgba(140,220,245,0.9)';
+    octx.lineWidth=Math.max(2,H*(L.huge?0.0026:0.0018)); octx.stroke();
+    octx.fillStyle='#fff'; octx.textBaseline='middle'; octx.textAlign='center';
+    octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
+    octx.globalAlpha=1;
+  }
+  { const fl=t-T.refuses;
+    if(fl>=-0.02&&fl<1.15){ const a=sstep(-0.02,0.10,fl)*(1-sstep(0.88,1.15,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.078*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText("IT WON'T BOIL").width>W*0.94&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.42;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText("IT WON'T BOIL",W/2,H*0.66); octx.strokeText("IT WON'T BOIL",W/2,H*0.66);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText("IT WON'T BOIL",W/2,H*0.66);
+      octx.restore(); octx.textAlign='left'; } }
+  const [li,wi,show]=captionAt(t); if(!show||li<0) return;
+  const words=LINES[li]; const chunks=[]; let ci=0;
+  while(ci<words.length){ let n=Math.min(3,words.length-ci);
+    if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
+  const cur=chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1);
+  const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
+  const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
+  let size=Math.round(H*0.048);
+  const setFont=()=>{octx.font=`${size}px Anton,"Arial Narrow",sans-serif`;};
+  setFont();
+  const sp=()=>octx.measureText(' ').width*1.7;
+  let total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1);
+  while(total>W*0.80&&size>20){ size-=4; setFont();
+    total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1); }
+  octx.textBaseline='middle'; octx.lineJoin='round'; octx.miterLimit=2;
+  let x=W/2-total/2; const y=H*0.145;
+  chunkWords.forEach((wd,n)=>{
+    const k=cur[0]+n, active=(k===wi);
+    const wStart=(SEQ.find(s2=>s2.li===li&&s2.k===k)||{t0:t}).t0;
+    const scale=active?1.07+0.11*Math.exp(-Math.max(0,t-wStart)*9):1.0;
+    octx.save(); octx.translate(x+octx.measureText(wd).width/2,y); octx.scale(scale,scale);
+    octx.textAlign='center';
+    octx.shadowColor=active?'rgba(255,30,30,0.95)':'rgba(220,20,20,0.75)';
+    octx.shadowBlur=size*(active?0.42:0.30); octx.shadowOffsetX=size*0.045; octx.shadowOffsetY=size*0.045;
+    octx.strokeStyle='#000'; octx.lineWidth=size*0.20;
+    octx.strokeText(wd,0,0); octx.strokeText(wd,0,0);
+    octx.shadowColor='transparent'; octx.fillStyle='#fff'; octx.fillText(wd,0,0);
+    octx.restore(); octx.textAlign='left';
+    x+=octx.measureText(wd).width+sp(); });
+}
+const grainC=document.createElement('canvas');
+{ grainC.width=grainC.height=256; const g=grainC.getContext('2d');
+  const img=g.createImageData(256,256);
+  for(let i=0;i<img.data.length;i+=4){ const v=110+((i*2654435761)%90);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
+  g.putImageData(img,0,0); }
+function drawFrame(t){
+  update(t);
+  renderer.setRenderTarget(null); renderer.render(scene,camera);
+  octx.globalAlpha=1;
+  try{ octx.filter='saturate(1.05) contrast(1.08) brightness(0.99)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(6,8,12,${0.34+0.20*(window.__pulse||0)})`);
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
+  { const fi=Math.round(t*CFG.fps), ox=(fi*73)%256, oy=(fi*149)%256;
+    octx.globalAlpha=0.045; octx.globalCompositeOperation='overlay';
+    for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
+  const fade=(1-sstep(0,0.12,t));
+  if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
+  drawOverlay(t);
+}
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
+  try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
+setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
+window.__info={fps:CFG.fps,frames:FRAMES,width:CFG.width,height:CFG.height,
+  duration:CFG.duration,voiceOffset:CFG.voiceOffset,estimatedTiming:false};
+window.__frame=(i,type='image/jpeg',q=0.95)=>{drawFrame(i/CFG.fps);return out.toDataURL(type,q);};
+window.__ready=true;
+if(!RENDER){ let t0=parseFloat(Q.get('t')||'1');
+  const loop=now=>{drawFrame((t0+now/1000)%CFG.duration);requestAnimationFrame(loop);};
+  requestAnimationFrame(loop); }
+</script></body></html>

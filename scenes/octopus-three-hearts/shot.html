@@ -63,18 +63,26 @@ const sandT=canvasTex(512,256,(g,w,h)=>{ g.fillStyle='#d9bd8a'; g.fillRect(0,0,w
   for(let i=0;i<5000;i++){ const v=170+(i*37)%70;
     g.fillStyle=`rgba(${v},${v-28},${v-85},0.5)`; g.fillRect((i*173)%w,(i*271)%h,2,2); } });
 sandT.repeat.set(3,2);
-const skinT=canvasTex(512,512,(g,w,h)=>{ g.fillStyle='#a86bb8'; g.fillRect(0,0,w,h);
-  for(let i=0;i<240;i++){ g.fillStyle=`rgba(${205+(i%40)},${140+(i%50)},${215},${0.16+(i%4)*0.06})`;
-    g.beginPath(); g.ellipse((i*211)%w,(i*157)%h,8+(i%22),5+(i%13),(i%7)*0.4,0,7); g.fill(); } });
+const skinT=canvasTex(512,512,(g,w,h)=>{ const gr=g.createLinearGradient(0,0,0,h);
+  gr.addColorStop(0,'#b57cc4'); gr.addColorStop(0.6,'#a366b4'); gr.addColorStop(1,'#8f529f');
+  g.fillStyle=gr; g.fillRect(0,0,w,h);
+  for(let i=0;i<340;i++){ g.fillStyle=`rgba(${205+(i%40)},${140+(i%50)},${215},${0.13+(i%4)*0.05})`;
+    g.beginPath(); g.ellipse((i*211)%w,(i*157)%h,8+(i%22),5+(i%13),(i%7)*0.4,0,7); g.fill(); }
+  for(let i=0;i<900;i++){ g.fillStyle=`rgba(70,32,92,${0.10+(i%3)*0.06})`;
+    g.beginPath(); g.arc((i*167)%w,(i*229)%h,1.4+(i%3),0,7); g.fill(); }
+  for(let i=0;i<500;i++){ g.fillStyle=`rgba(255,225,250,${0.10+(i%3)*0.07})`;
+    g.beginPath(); g.arc((i*191)%w,(i*113)%h,1+(i%2),0,7); g.fill(); } });
 const std=(c,r=0.65,m=0.02,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
 const M={
-  skin:std(0xffffff,0.55,0.02,{map:skinT}), skinDark:std(0x8a4f9e,0.6),
+  skin:std(0xffffff,0.42,0.02,{map:skinT,bumpMap:skinT,bumpScale:0.35}), skinDark:std(0x8a4f9e,0.55),
   belly:std(0xe8c8e8,0.7), cavity:std(0x3d1f4d,0.9,0,{emissive:0x1c0b28,emissiveIntensity:0.7}),
   rim:std(0xf0b8d8,0.55,0,{emissive:0x7a2f5e,emissiveIntensity:0.35}),
   eyeW:std(0xffffff,0.25), pupil:std(0x14101c,0.3), cheek:std(0xf28bb4,0.8),
   sucker:std(0xf6e3f2,0.7), heart:std(0xe83a5e,0.45,0,{emissive:0x8f0f30,emissiveIntensity:0.75}),
   heartSmall:std(0xf0608a,0.45,0,{emissive:0x9a1f48,emissiveIntensity:0.7}),
-  heartGrey:std(0x8d8496,0.8), gill:std(0xf08a5e,0.65,0,{emissive:0x8a3410,emissiveIntensity:0.45}),
+  heartGrey:std(0x655e6e,0.95), gill:std(0xe86a5e,0.6,0,{emissive:0x7a2418,emissiveIntensity:0.4}),
+  gill2:std(0xf28a72,0.62,0,{emissive:0x8a3418,emissiveIntensity:0.35}),
+  gillDark:std(0xc24a52,0.65,0,{emissive:0x5e1420,emissiveIntensity:0.35}),
   vessel:std(0x2e7fe8,0.4,0,{emissive:0x0d4fa8,emissiveIntensity:0.85}),
   bloodDot:std(0x7ec3ff,0.3,0,{emissive:0x2e8fe8,emissiveIntensity:1.4}),
   sand:std(0xffffff,0.95,0,{map:sandT}), sea:std(0xffffff,1,0,{map:seaT}),
@@ -155,8 +163,17 @@ for(let i=0;i<6;i++){ const sh=sph(0.16,M.shell,-4.4+i*1.8,-1.9,1.5+(i%2)*0.7);
     const arm=new THREE.Mesh(new THREE.ConeGeometry(0.11,0.5,10),M.star);
     arm.position.set(Math.sin(a)*0.3,Math.cos(a)*0.3,0); arm.rotation.z=-a+Math.PI;
     arm.scale.z=0.45; st.add(arm); } }
-for(let i=0;i<4;i++){ const ray=new THREE.Mesh(new THREE.PlaneGeometry(0.85,11),M.ray);
-  ray.position.set(-3.6+i*2.4,3.4,-2.6); ray.rotation.z=0.32; scene.add(ray); }
+for(let i=0;i<5;i++){ const ray=new THREE.Mesh(new THREE.PlaneGeometry(0.7+(i%3)*0.35,12),M.ray);
+  ray.position.set(-4.4+i*2.2,3.6,-2.7); ray.rotation.z=0.3; scene.add(ray); }
+// distant silhouettes + caustic light pools for depth
+{ const farMat=std(0x14506e,1); const farMat2=std(0x1a6484,1);
+  for(let i=0;i<7;i++){ const r=new THREE.Mesh(new THREE.DodecahedronGeometry(0.9+(i%3)*0.55,0),i%2?farMat:farMat2);
+    r.position.set(-6.5+i*2.15,-1.5+(i%2)*0.35,-3.4-(i%3)*0.3);
+    r.scale.y=1.25; r.rotation.set(i*0.7,i*1.9,0); scene.add(r); }
+  const causMat=std(0xbfeaff,1,0,{transparent:true,opacity:0.16,depthWrite:false});
+  for(let i=0;i<9;i++){ const cp=new THREE.Mesh(new THREE.CircleGeometry(0.55+(i%3)*0.3,24),causMat);
+    cp.rotation.x=-Math.PI/2; cp.position.set(-4.2+i*1.05,-1.93,0.6+(i%3)*0.85);
+    cp.scale.set(1.5,0.55,1); scene.add(cp); } }
 const seaBubbles=[];
 for(let i=0;i<42;i++){ const b=sprite(bubbleT,scene,0,0,0,0.16,0.75);
   seaBubbles.push({m:b,x:-5.5+((i*173)%110)/10,z:-2.4+((i*97)%40)/10,ph:(i*0.37)%1,sp:0.6+(i%5)*0.16,base:0.09+(i%4)*0.05}); }
@@ -177,43 +194,61 @@ const rim=new THREE.Mesh(new THREE.TorusGeometry(0.8,0.075,12,48),M.rim);
 rim.position.copy(cavity.position); rim.scale.set(1,1.14,1); rim.castShadow=true; mantleGrp.add(rim);
 // face below window
 const faceGrp=new THREE.Group(); octo.add(faceGrp);
-for(const s of[-1,1]){
-  sph(0.23,M.eyeW,s*0.54,0.02,1.0,faceGrp);
-  sph(0.115,M.pupil,s*0.54,0.04,1.19,faceGrp);
-  sph(0.04,M.eyeW,s*0.5,0.1,1.28,faceGrp);
-  const ch=sph(0.16,M.cheek,s*0.88,-0.24,0.88,faceGrp); ch.scale.set(1,0.62,0.4);
-  const brow=box(0.34,0.07,0.06,M.skinDark,s*0.54,0.34,1.08,faceGrp,0.03); brow.rotation.z=-s*0.18;
+for(const s of[-1,1]){ // eyes on the sides of the mantle, like a real octopus
+  const lid=sph(0.30,M.skinDark,s*0.82,0.34,0.78,faceGrp); lid.scale.set(0.95,0.95,0.62);
+  sph(0.255,M.eyeW,s*0.84,0.32,0.88,faceGrp);
+  const iris=sph(0.155,std(0x3a2a5e,0.3),s*0.86,0.33,1.06,faceGrp); iris.scale.z=0.55;
+  sph(0.105,M.pupil,s*0.86,0.33,1.13,faceGrp);
+  sph(0.045,M.eyeW,s*0.80,0.42,1.20,faceGrp);
+  sph(0.022,M.eyeW,s*0.93,0.25,1.19,faceGrp);
+  const ch=sph(0.17,M.cheek,s*1.02,-0.02,0.72,faceGrp); ch.scale.set(1,0.62,0.4);
+  const brow=box(0.4,0.075,0.06,M.skinDark,s*0.82,0.66,0.92,faceGrp,0.03); brow.rotation.z=-s*0.22;
 }
-{ const mouth=new THREE.Mesh(new THREE.TorusGeometry(0.16,0.035,10,24,Math.PI),M.pupil);
-  mouth.position.set(0,-0.22,1.12); mouth.rotation.z=Math.PI; faceGrp.add(mouth); }
+{ const mouth=new THREE.Mesh(new THREE.TorusGeometry(0.15,0.035,10,24,Math.PI),M.pupil);
+  mouth.position.set(0,-0.14,1.14); mouth.rotation.z=Math.PI; faceGrp.add(mouth); }
 // funnel (siphon) under right side
 const funnelGrp=new THREE.Group(); funnelGrp.position.set(0.72,-0.42,0.62); octo.add(funnelGrp);
 { const fn=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.24,0.62,18,1,true),M.skinDark);
   fn.rotation.z=0.85; fn.castShadow=true; funnelGrp.add(fn);
   const lip=new THREE.Mesh(new THREE.TorusGeometry(0.22,0.045,10,24),M.skinDark);
   lip.position.set(0.26,-0.2,0); lip.rotation.y=Math.PI/2-0.85; funnelGrp.add(lip); }
-// 8 arms with suckers
+// 8 arms with suckers — spread fan, per-arm shade so each reads separately
 const arms=[];
+const armTints=[0xffffff,0xf3dcff,0xe2c2f2,0xd3a8e4,0xe2c2f2,0xffffff,0xd3a8e4,0xf3dcff];
 for(let i=0;i<8;i++){
   const side=i<4?-1:1, k=i%4;
-  const sx=side*(0.28+k*0.3), sz=0.62-k*0.3;
-  const ex=side*(1.05+k*0.42), ez=0.95-k*0.42;
+  const mat=std(armTints[i],0.45,0.02,{map:skinT,bumpMap:skinT,bumpScale:0.5});
+  const sx=side*(0.20+k*0.31), sz=0.78-k*0.34;
+  const mx=side*(0.52+k*0.44), ex=side*(0.82+k*0.47), ez=1.02-k*0.38;
+  const curlY=-1.86+((k%2)*0.34)+(k===3?0.22:0);
   const g=new THREE.Group(); octo.add(g);
-  const pts=[V3(sx,-0.28,sz),V3(sx*1.35,-0.95,sz+0.12),V3(ex,-1.62,ez),
-             V3(ex+side*0.42,-1.86,ez+0.28),V3(ex+side*0.78,-1.78,ez+0.55)];
-  const {curve}=tube(pts,0.165-k*0.012,M.skin,g,36);
-  sph(0.11,M.skin,pts[4].x,pts[4].y,pts[4].z,g);
-  for(let j=1;j<=5;j++){ const p=curve.getPoint(j/6.5);
-    const sk=sph(0.062,M.sucker,p.x,p.y-0.1,p.z+0.1,g); sk.scale.set(1,0.55,1); }
+  const pts=[V3(sx,-0.26,sz),V3(mx,-0.92,sz+0.16),V3(ex,-1.58,ez),
+             V3(ex+side*0.34,-1.84,ez+0.3),V3(ex+side*0.30,curlY,ez+0.62)];
+  const {curve}=tube(pts,0.15-k*0.009,mat,g,40);
+  sph(0.10,mat,pts[4].x,pts[4].y,pts[4].z,g);
+  // darker groove line along the top of each arm — separates neighbours
+  const groovePts=pts.map(p=>V3(p.x,p.y+0.13-k*0.008,p.z+0.05));
+  tube(groovePts,0.028,M.skinDark,g,32);
+  for(let j=1;j<=6;j++){ const p=curve.getPoint(j/7.2);
+    const sk=sph(0.07,M.sucker,p.x,p.y-0.09,p.z+0.11,g); sk.scale.set(1,0.55,1);
+    const dot=sph(0.03,M.skinDark,p.x,p.y-0.13,p.z+0.15,g); dot.scale.set(1,0.5,1); }
   arms.push({g,side,k,ph:i*0.9});
 }
-// gills: feathery fans inside window, lower sides
+// gills: layered fleshy lamellae (teh-dar), not feather sticks
 function makeGill(sx){
-  const g=new THREE.Group(); g.position.set(sx*0.5,0.46,1.24); mantleGrp.add(g);
-  tube([V3(0,-0.3,0),V3(sx*0.06,0,0),V3(0,0.32,0)],0.045,M.gill,g,12);
-  for(let i=0;i<9;i++){ const y=-0.28+i*0.07, len=0.3-Math.abs(i-4)*0.035;
-    for(const d of[-1,1]){ const f=box(len,0.035,0.03,M.gill,d*len/2,y,0.01,g,0.015);
-      f.rotation.z=d*0.5; } }
+  const g=new THREE.Group(); g.position.set(sx*0.48,0.44,1.24); mantleGrp.add(g);
+  tube([V3(0,-0.34,0),V3(sx*0.05,0,0.01),V3(0,0.36,0)],0.055,M.gillDark,g,12);
+  for(let i=0;i<11;i++){ const y=-0.31+i*0.064;
+    const len=0.34-Math.abs(i-5)*0.038;
+    for(const d of[-1,1]){
+      const plate=sph(0.16,i%3===0?M.gillDark:(i%2?M.gill:M.gill2),d*len*0.42,y,0.015+(i%2)*0.012,g);
+      plate.scale.set(len/0.16*0.62,0.34,0.22);
+      plate.rotation.z=d*0.42; plate.rotation.y=d*0.18;
+    }
+    // fine filaments along each plate edge
+    for(let j=0;j<3;j++){ const fx=sx*(0.1+j*0.09);
+      tube([V3(fx,y+0.02,0.03),V3(fx+sx*0.07,y+0.1,0.04)],0.011,M.gill2,g,4); }
+  }
   return g;
 }
 const gillL=makeGill(-1), gillR=makeGill(1);
@@ -226,7 +261,10 @@ function makeHeart(mat,scale){
   const shine=sph(0.07,M.eyeW,-0.16,0.22,0.17,g); shine.scale.set(1,1.5,0.4);
   g.scale.setScalar(scale); mantleGrp.add(g); return g;
 }
-const heartMain=makeHeart(M.heart,0.92); heartMain.position.set(0,1.34,1.27);
+const heartMainMat=M.heart.clone();
+const heartMain=makeHeart(heartMainMat,0.92); heartMain.position.set(0,1.34,1.27);
+const HEART_RED=new THREE.Color(0xe83a5e), HEART_GREY=new THREE.Color(0x5f5969);
+const HEART_EM_RED=new THREE.Color(0x8f0f30), HEART_EM_GREY=new THREE.Color(0x111016);
 const heartBL=makeHeart(M.heartSmall,0.55); heartBL.position.set(-0.52,0.8,1.27);
 const heartBR=makeHeart(M.heartSmall,0.55); heartBR.position.set(0.52,0.8,1.27);
 // blue vessels + moving blood dots
@@ -244,17 +282,28 @@ vesselCurves.forEach((curve,ci)=>{ for(let i=0;i<4;i++){
   bloodDots.push({m:d,curve,ph:(i/4+ci*0.13)%1,ret:ci<2}); } });
 // predator shark silhouette
 const shark=new THREE.Group(); scene.add(shark);
-{ const body=new THREE.Mesh(new THREE.ConeGeometry(0.62,3.4,20),M.shark);
-  body.rotation.z=Math.PI/2+0.12; body.scale.set(1,1,0.72); body.castShadow=true; shark.add(body);
-  const belly=sph(0.5,M.sharkBelly,-0.55,-0.3,0.12,shark); belly.scale.set(1.9,0.6,0.55);
-  const tail=box(0.14,1.25,0.08,M.shark,1.85,0.35,0,shark,0.04); tail.rotation.z=-0.5;
-  const tail2=box(0.14,0.8,0.08,M.shark,1.8,-0.4,0,shark,0.04); tail2.rotation.z=0.65;
-  const fin=box(0.12,0.85,0.07,M.shark,0.25,0.78,0,shark,0.04); fin.rotation.z=-0.42;
-  const pec=box(0.1,0.75,0.07,M.shark,-0.55,-0.62,0.42,shark,0.04); pec.rotation.set(0.5,0,0.7);
-  sph(0.09,M.pupil,-1.42,0.18,0.4,shark);
-  for(let i=0;i<6;i++){ const tooth=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.16,8),M.tooth);
-    tooth.position.set(-1.62+i*0.13,-0.34-(i%2)*0.05,0.3); tooth.rotation.x=Math.PI; shark.add(tooth); }
-  shark.position.set(8,1.7,-0.6); }
+{ // whole shark, proper silhouette: torpedo body, snout, fins, tail, gills, teeth
+  const body=sph(0.62,M.shark,0.15,0,0,shark); body.scale.set(2.35,0.92,0.66);
+  const snout=new THREE.Mesh(new THREE.ConeGeometry(0.5,1.15,20),M.shark);
+  snout.position.set(-1.55,-0.04,0); snout.rotation.z=Math.PI/2+0.06; snout.scale.z=0.66;
+  snout.castShadow=true; shark.add(snout);
+  const belly=sph(0.52,M.sharkBelly,-0.5,-0.3,0.1,shark); belly.scale.set(2.1,0.62,0.55);
+  const tailTop=new THREE.Mesh(new THREE.ConeGeometry(0.34,1.25,14),M.shark);
+  tailTop.position.set(1.95,0.52,0); tailTop.rotation.z=-0.62; tailTop.scale.z=0.16; shark.add(tailTop);
+  const tailBot=new THREE.Mesh(new THREE.ConeGeometry(0.26,0.85,14),M.shark);
+  tailBot.position.set(1.9,-0.42,0); tailBot.rotation.z=0.95; tailBot.scale.z=0.16; shark.add(tailBot);
+  const fin=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.95,14),M.shark);
+  fin.position.set(0.3,0.82,0); fin.rotation.z=-0.38; fin.scale.z=0.16; shark.add(fin);
+  for(const s of[-1,1]){ const pec=new THREE.Mesh(new THREE.ConeGeometry(0.24,0.95,12),M.shark);
+    pec.position.set(-0.65,-0.58,s*0.42); pec.rotation.set(s*0.9,0,0.75); pec.scale.z=0.18; shark.add(pec); }
+  sph(0.085,M.pupil,-1.78,0.16,0.3,shark);
+  sph(0.03,M.eyeW,-1.82,0.21,0.36,shark);
+  for(let i=0;i<4;i++){ const slit=box(0.028,0.46,0.02,std(0x2c3e4c,0.8),-1.12+i*0.15,0.02,0.37,shark,0.012);
+    slit.rotation.z=0.22; }
+  const mouthLine=box(0.8,0.04,0.02,M.pupil,-1.62,-0.32,0.3,shark,0.018); mouthLine.rotation.z=0.1;
+  for(let i=0;i<6;i++){ const tooth=new THREE.Mesh(new THREE.ConeGeometry(0.026,0.1,8),M.tooth);
+    tooth.position.set(-1.88+i*0.11,-0.36-(i%2)*0.02,0.22); tooth.rotation.x=Math.PI; shark.add(tooth); }
+  shark.position.set(9,3.0,-0.6); }
 // jet particles + cone from funnel
 const jetParts=[];
 for(let i=0;i<40;i++){ const s=sprite(puffT,scene,0,0,0,0.3,0.5);
@@ -267,19 +316,19 @@ for(let i=0;i<16;i++){ const s=sprite(puffT,scene,0,0,0,0.3,0.3);
 
 // ---------- camera poses / cues ----------
 const POSE={
-  HOOK:{p:V3(0,0.75,9.6),l:V3(0,0.25,0),f:44},
-  BUILD:{p:V3(0,0.8,10.4),l:V3(0,0.2,0),f:44},
+  HOOK:{p:V3(0,0.75,11.4),l:V3(0,0.25,0),f:44},
+  BUILD:{p:V3(0,0.8,11.2),l:V3(0,0.2,0),f:44},
   MANTLE:{p:V3(1.6,1.5,8.2),l:V3(0,0.75,0.3),f:43},
-  ARMS:{p:V3(0,-0.1,9.2),l:V3(0,-0.55,0.3),f:44},
+  ARMS:{p:V3(0,-0.1,10.6),l:V3(0,-0.55,0.3),f:44},
   WINDOW:{p:V3(0,1.15,7.4),l:V3(0,0.95,0.8),f:42},
   BLOOD:{p:V3(-1.5,1.2,7.6),l:V3(-0.15,0.95,0.8),f:42},
   BOOSTER:{p:V3(1.7,0.8,7.4),l:V3(0.3,0.7,0.8),f:42},
   MAIN:{p:V3(0,1.7,7.2),l:V3(0,1.25,0.8),f:42},
-  PRED:{p:V3(0.9,0.9,11.2),l:V3(0.7,0.4,0),f:45},
+  PRED:{p:V3(0.4,1.15,11.8),l:V3(0.35,0.75,0),f:45},
   JET:{p:V3(-0.9,1.0,10.6),l:V3(-0.5,0.45,0),f:44},
   PAUSE:{p:V3(-0.55,1.3,10.6),l:V3(-0.55,0.85,0.5),f:44},
   CRAWL:{p:V3(0,0.35,10.2),l:V3(0,-0.25,0),f:44},
-  RECAP:{p:V3(0,0.8,10.6),l:V3(0,0.2,0),f:44},
+  RECAP:{p:V3(0,0.8,11.2),l:V3(0,0.2,0),f:44},
 };
 const CUEDEF=[
  [0,3,'HOOK','three'],[0,8,'HOOK','swimming'],[1,1,'BUILD','build'],
@@ -330,12 +379,12 @@ const LABELS=[
  {txt:'3 HEARTS?', t0:0.15, t1:T.build+0.1, at:()=>[OX,1.55+OY,1.1], dx:0,dy:-0.17,huge:true},
  {txt:'mantle', t0:T.mantle, t1:T.arms+0.5, at:()=>[OX-0.7,2.0+OY,0.6], dx:-0.1,dy:-0.08},
  {txt:'8 arms', t0:T.arms, t1:T.gills+0.4, at:()=>[OX+1.5,-1.5+OY,0.8], dx:0.08,dy:0.05},
- {txt:'gills', t0:T.gills, t1:LE(2)+0.5, at:()=>[OX-0.5,0.62+OY,1.1], dx:-0.17,dy:0.02},
+ {txt:'gills', t0:T.gills, t1:LE(2)+0.5, at:()=>[OX-0.55,0.4+OY,1.1], dx:-0.16,dy:0.1},
  {txt:'blue blood', t0:T.blue, t1:LE(3)+0.3, at:()=>[OX+0.45,1.15+OY,1.1], dx:0.19,dy:-0.05},
  {txt:'less oxygen', t0:T.less, t1:LE(4)+0.2, at:()=>[OX,1.0+OY,1.1], dx:0,dy:0.17,red:true},
- {txt:'booster hearts', t0:T.booster, t1:LE(5)+0.3, at:()=>[OX+0.5,0.7+OY,1.1], dx:0.16,dy:0.1},
+ {txt:'booster hearts', t0:T.booster, t1:LE(5)+0.3, at:()=>[OX+0.5,0.62+OY,1.1], dx:0.15,dy:0.16},
  {txt:'main heart', t0:T.main, t1:LE(6)+0.3, at:()=>[OX,1.45+OY,1.1], dx:-0.18,dy:-0.1},
- {txt:'predator!', t0:T.predator, t1:T.squeeze+0.3, at:()=>[3.0,1.9,0], dx:0,dy:-0.13,red:true},
+ {txt:'predator!', t0:T.predator, t1:T.squeeze+0.3, at:()=>[0.15,2.75,0], dx:0.02,dy:-0.1,red:true},
  {txt:'jet!', t0:T.jet, t1:T.pressure+0.2, at:()=>[OX+1.15,-0.2+OY,0.6], dx:0.1,dy:0.1,red:true},
  {txt:'heart paused', t0:T.pauses, t1:T.crawl+0.2, at:()=>[OX,1.45+OY,1.1], dx:0,dy:-0.19,red:true},
  {txt:'crawl', t0:T.crawl, t1:LE(14)+0.3, at:()=>[OX+1.3,-1.6+OY,0.8], dx:0.08,dy:0.04},
@@ -370,21 +419,21 @@ function update(t){
   octo.rotation.y=Math.sin(t*0.6)*0.05-0.18*throwU;
   // mantle breathing + squeeze
   const breathe=1+Math.sin(t*2.4)*0.022;
-  const ms=popIn(t,0,0.01)*(1-0.3*buildU*(1-sstep(T.mantle,T.arms,t)));
+  const ms=popIn(t,0,0.01)*(1-0.1*buildU*(1-sstep(T.mantle,T.arms,t)));
   mantleGrp.scale.set(ms*breathe*(1-0.13*squeeze),ms*(1+0.16*squeeze),ms*breathe*(1-0.13*squeeze));
-  mantleGrp.position.y=0.55*buildU*(1-sstep(T.mantle,T.arms,t));
-  faceGrp.position.y=-0.25*buildU*(1-sstep(T.mantle,T.arms,t));
-  faceGrp.scale.setScalar(Math.max(0.001,1-0.35*buildU*(1-sstep(T.mantle,T.arms,t))));
+  mantleGrp.position.y=0.34*buildU*(1-sstep(T.mantle,T.arms,t));
+  faceGrp.position.y=-0.14*buildU*(1-sstep(T.mantle,T.arms,t));
+  faceGrp.scale.setScalar(Math.max(0.001,1-0.1*buildU*(1-sstep(T.mantle,T.arms,t))));
   // arms: explode out, rebuild one by one, wave, trail in jet, crawl paddle
   arms.forEach((a,i)=>{
     const rebuild=popIn(t,T.arms+i*0.16,0.4);
     const apart=buildU*(1-rebuild);
     const wave=Math.sin(t*2.6+a.ph)*0.07*(0.5+crawlU);
-    a.g.position.set(a.side*0.85*apart,(-0.75-k0(a))*apart+wave*0.4,0.3*apart);
-    a.g.rotation.z=a.side*(0.22*apart+wave)-0.5*throwU*a.side*0.4;
+    // parts slide in at full size — no tiny toy arms
+    a.g.position.set(a.side*0.42*apart,(-0.34-k0(a))*apart+wave*0.4,0.18*apart);
+    a.g.rotation.z=a.side*(0.14*apart+wave)-0.5*throwU*a.side*0.4;
     a.g.rotation.x=-0.55*throwU+Math.sin(t*3.1+a.ph)*0.05*crawlU;
-    const sc=Math.max(0.001,Math.min(1,0.25+0.75*rebuild)*(t<T.build?1:1));
-    a.g.scale.setScalar(t<T.build?1:Math.max(0.62,rebuild));
+    a.g.scale.setScalar(1);
   });
   function k0(a){ return a.k*0.12; }
   // gills + hearts build-in (hook: all visible; build: hidden till their beat)
@@ -396,8 +445,13 @@ function update(t){
   const beatM=1+0.2*Math.pow(Math.max(0,Math.sin(t*6.8+0.7)),2)*(1-paused);
   heartBL.scale.setScalar(Math.max(0.001,0.55*boostS*beatB));
   heartBR.scale.setScalar(Math.max(0.001,0.55*boostS*(1+0.2*Math.pow(Math.max(0,Math.sin(t*8.4+0.5)),2))));
-  heartMain.scale.setScalar(Math.max(0.001,0.92*mainS*beatM*(1-0.1*paused)));
-  heartMain.children.forEach(ch=>{ if(ch.material!==M.eyeW) ch.material=paused>0.5?M.heartGrey:M.heart; });
+  heartMain.scale.setScalar(Math.max(0.001,0.92*mainS*beatM*(1-0.14*paused)));
+  heartMain.rotation.z=0.14*paused; // droop when paused
+  heartMainMat.color.copy(HEART_RED).lerp(HEART_GREY,paused);
+  heartMainMat.emissive.copy(HEART_EM_RED).lerp(HEART_EM_GREY,paused);
+  heartMainMat.emissiveIntensity=0.75*(1-paused);
+  heartMainMat.roughness=0.45+0.5*paused;
+  heartMain.children.forEach(ch=>{ if(ch.material===M.eyeW) ch.visible=paused<0.5; });
   cavity.visible=rim.visible=(t<T.build)||t>T.mantle;
   // blood flow: slow on less-oxygen, returning flow stops when paused
   const flowBase=0.16*(1-0.55*sstep(T.less,T.behind,t)*(1-sstep(T.booster,T.main,t)));
@@ -412,10 +466,11 @@ function update(t){
   vesselMeshes.forEach(m=>m.visible=(t<T.build)||t>T.blue-0.3);
   // predator in, then left behind
   const predIn=sstep(T.predator-0.4,T.predator+0.9,t);
-  const predOut=sstep(T.jet,T.pressure,t);
-  shark.position.set(lerp(8.5,2.15,predIn)+predOut*5.5,1.7+Math.sin(t*2.2)*0.14,-0.6);
-  shark.rotation.z=Math.sin(t*2.2)*0.05; shark.rotation.y=0.12*Math.sin(t*1.7);
-  shark.visible=predIn>0.01&&predOut<0.99; shark.scale.setScalar(0.82);
+  const predOut=sstep(T.squeeze,T.jet+0.6,t);
+  // whole shark inside frame, upper right, angled down at the octopus
+  shark.position.set(lerp(7.5,0.95,predIn)+predOut*6.5,3.05+Math.sin(t*2.2)*0.13,-0.6);
+  shark.rotation.z=-0.13+Math.sin(t*2.2)*0.04; shark.rotation.y=0.1*Math.sin(t*1.7);
+  shark.visible=predIn>0.01&&predOut<0.99; shark.scale.setScalar(0.78);
   // jet particles from funnel, backwards (+x) and down
   const fx=OX+1.05, fy=OY-0.45;
   jetParts.forEach(j=>{ const ph=(j.ph+t*0.9)%1;

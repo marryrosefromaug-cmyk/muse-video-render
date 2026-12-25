@@ -458,7 +458,7 @@ function drawOverlay(t){
   const words=LINES[li]; const chunks=[]; let ci=0;
   while(ci<words.length){ let n=Math.min(3,words.length-ci);
     if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
-  const cur=chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1);
+  const cur=wi<0?chunks[0]:(chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1));
   const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
   const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
   let size=Math.round(H*0.048);

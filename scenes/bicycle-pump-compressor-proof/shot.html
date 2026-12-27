@@ -45,7 +45,7 @@ const T={pump:WT(0,2),bad:WT(0,9),push:WT(1,0),handle:WT(1,2),piston:WT(1,5),
  fights:WT(5,3),pressure:WT(5,5),arms:WT(6,1),motor:WT(6,6),crank:WT(6,9),
  drives:WT(7,2),again:WT(7,8),heat:WT(8,4),leak:WT(8,10),fins:WT(9,2),fan:WT(9,5),
  valve:WT(10,2),back:WT(10,7),switch:WT(11,3),stopsMotor:WT(11,4),full:WT(11,11),
- use:WT(12,0),falls:WT(12,4),starts:WT(12,6),runs:WT(13,8)};
+ use:WT(12,0),falls:WT(12,4),starts:WT(12,7),runs:WT(13,8)};
 
 const glc=document.getElementById('gl');
 const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
@@ -104,6 +104,7 @@ const M={
   glowGreen:std(0x2ee66b,0.4,0.1,{emissive:0x12b84a,emissiveIntensity:0.9}),
   glowOrange:std(0xff8a2a,0.4,0.1,{emissive:0xb34a00,emissiveIntensity:1.0}),
   box:std(0xb08954,0.9,0), box2:std(0x7a9e7e,0.9,0),
+  motor:std(0x3a7285,0.38,0.65), motorDark:std(0x1e3f4c,0.46,0.6),
 };
 function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
   const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
@@ -142,7 +143,7 @@ const sun=new THREE.DirectionalLight(0xfff1da,3.0);
 sun.position.set(5,8,7); sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-7; sun.shadow.camera.right=7;
-sun.shadow.camera.top=9; sun.shadow.camera.bottom=-3; sun.shadow.bias=-0.0004;
+sun.shadow.camera.top=9; sun.shadow.camera.bottom=-3; sun.shadow.bias=-0.0004; sun.shadow.radius=5;
 scene.add(sun);
 const fill=new THREE.PointLight(0xd8ecff,16,22,1.8); fill.position.set(-4,3,6); scene.add(fill);
 const focusLight=new THREE.PointLight(0xffffff,0,10,1.9); scene.add(focusLight);
@@ -177,9 +178,55 @@ box(3.0,0.14,1.0,M.wood,4.4,1.55,-1.9);
 for(const bx of[3.1,5.7]) box(0.14,1.5,0.9,M.steelDark,bx,0.78,-1.9);
 box(0.7,0.45,0.55,M.teal,3.8,1.85,-1.9); cyl(0.16,0.16,0.5,M.orange,4.8,1.87,-1.9);
 box(0.55,0.35,0.45,M.box,5.45,1.8,-1.9);
+// ---- floor detail / props (V2: lower third no longer empty) ----
+const paintLine=box(8.5,0.02,0.09,std(0xb08d2a,0.9,0),0,0.012,2.85); paintLine.castShadow=false;
+
+// drain grate, right foreground
+box(0.85,0.04,0.6,M.steelDark,3.05,0.02,2.35);
+for(let i=0;i<5;i++) box(0.7,0.045,0.06,M.grip,3.05,0.045,2.16+i*0.1);
+// red toolbox, left foreground, lid + handle + latch (no text)
+const toolbox=new THREE.Group(); toolbox.position.set(-2.45,0,2.2); toolbox.rotation.y=0.35; scene.add(toolbox);
+box(1.05,0.42,0.5,M.redDark,0,0.21,0,toolbox,0.05);
+box(1.1,0.13,0.54,M.red,0,0.48,0,toolbox,0.05);
+tubeBetween(V3(-0.3,0.55,0),V3(-0.3,0.78,0),0.035,M.steelDark,toolbox);
+tubeBetween(V3(0.3,0.55,0),V3(0.3,0.78,0),0.035,M.steelDark,toolbox);
+tubeBetween(V3(-0.3,0.78,0),V3(0.3,0.78,0),0.04,M.grip,toolbox);
+box(0.16,0.2,0.05,M.brass,0,0.42,0.28,toolbox,0.02);
+// wrench lying flat on the floor
+const wrench=new THREE.Group(); wrench.position.set(-1.85,0.045,2.8); wrench.rotation.y=-0.7; scene.add(wrench);
+box(0.95,0.05,0.16,M.steel,0,0,0,wrench,0.02);
+const wEnd=cyl(0.17,0.17,0.055,M.steel,0.55,0,0,wrench,24);
+cyl(0.1,0.1,0.06,M.floor,0.58,0.005,0,wrench,6);
+cyl(0.13,0.13,0.055,M.steel,-0.52,0,0,wrench,24);
+// oil can with spout, left of hero
+const oilCan=new THREE.Group(); oilCan.position.set(-2.6,0,1.55); scene.add(oilCan);
+cyl(0.21,0.24,0.52,M.teal,0,0.26,0,oilCan,24);
+cyl(0.09,0.16,0.18,M.brass,0,0.6,0,oilCan,20);
+tubeBetween(V3(0.05,0.66,0),V3(0.42,1.02,0),0.032,M.brass,oilCan);
+sph(0.045,M.brass,0.44,1.04,0,oilCan);
+tubeBetween(V3(-0.2,0.45,0),V3(-0.36,0.2,0),0.03,M.steelDark,oilCan);
+// spare inner tube coiled, right foreground
+const spareTube=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.1,14,40),M.tyre);
+spareTube.rotation.x=Math.PI/2; spareTube.position.set(2.5,0.11,1.55);
+spareTube.castShadow=true; spareTube.receiveShadow=true; scene.add(spareTube);
+const spareTube2=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.085,14,36),M.tyre);
+spareTube2.rotation.x=Math.PI/2; spareTube2.position.set(2.5,0.27,1.55);
+spareTube2.castShadow=true; scene.add(spareTube2);
+// shop rag + loose bolts near tank feet
+const rag=sph(0.24,std(0x46586a,0.95,0),0.55,0.04,2.75); rag.scale.set(1.3,0.2,0.95);
+for(const [bx,bz] of [[-1.9,1.15],[-1.65,1.35],[1.55,1.25],[1.8,1.05],[0.15,1.5]])
+  cyl(0.055,0.055,0.07,M.steel,bx,0.04,bz,scene,6);
+// soft window light shaft + drifting dust (background life, subtle)
+const shaft=new THREE.Mesh(new THREE.PlaneGeometry(2.2,6.5),
+  new THREE.MeshBasicMaterial({color:0xcfeaf7,transparent:true,opacity:0.06,depthWrite:false,side:THREE.DoubleSide}));
+shaft.position.set(-3.1,3.2,0.4); shaft.rotation.z=0.62; scene.add(shaft);
+const dust=[];
+const dustMat=std(0xffffff,0.6,0,{transparent:true,opacity:0.32,emissive:0xbbbbbb,emissiveIntensity:0.5});
+for(let i=0;i<36;i++){const d=sph(0.016+(i%3)*0.008,dustMat,-3.6+(i*0.37)%6.5,0.7+(i*0.53)%4.2,0.6+(i%5)*0.35,scene);
+  d.castShadow=false; d.userData.ph=i*1.7; dust.push(d);}
 
 // ---------- hero tyre (right, leaning, valve at top-left) ----------
-const tyreG=new THREE.Group(); tyreG.position.set(2.35,1.12,0.15); tyreG.rotation.y=-0.32; scene.add(tyreG);
+const tyreG=new THREE.Group(); tyreG.position.set(1.92,1.08,0.05); tyreG.rotation.y=-0.32; scene.add(tyreG);
 const tyreMesh=new THREE.Mesh(new THREE.TorusGeometry(0.92,0.21,20,48),M.tyre);
 tyreMesh.castShadow=true; tyreMesh.receiveShadow=true; tyreG.add(tyreMesh);
 for(let k=0;k<28;k++){const an=k/28*Math.PI*2; // tread blocks
@@ -190,7 +237,7 @@ rimRing.castShadow=true; tyreG.add(rimRing);
 for(let k=0;k<12;k++){const an=k/12*Math.PI*2;
   tubeBetween(V3(0,0,0),V3(Math.cos(an)*0.72,Math.sin(an)*0.72,0),0.016,M.chrome,tyreG);}
 cyl(0.11,0.11,0.3,M.steelDark,0,0,0,tyreG).rotation.x=Math.PI/2;
-const valvePos=V3(2.35-0.62,1.12+0.78,0.42); // world approx of valve (hose end)
+const valvePos=V3(1.92-0.58,1.08+0.72,0.38); // world approx of valve (hose end)
 tubeBetween(V3(-0.55,0.55,0.1),V3(-0.68,0.78,0.22),0.035,M.brass,tyreG);
 
 // ---------- tank (grows in) ----------
@@ -203,6 +250,17 @@ box(3.3,0.14,1.15,M.steelDark,0,0.86,0,tankG,0.04); // top mounting plate
 for(const fx of[-1.35,1.35]){box(0.5,0.34,1.05,M.steelDark,fx,-0.92,0,tankG,0.05);
   box(0.72,0.1,1.25,M.steelDark,fx,-1.12,0,tankG,0.03);}
 cyl(0.07,0.07,0.22,M.brass,0,-0.86,0.35,tankG); // drain
+// V2 tank detail: cap weld beads, foot bolts, drain handle, blank data plate, lifting eye
+for(const wx of[-1.68,1.68]){const weld=new THREE.Mesh(new THREE.TorusGeometry(0.828,0.026,8,44),M.steel);
+  weld.position.x=wx; weld.rotation.y=Math.PI/2; weld.castShadow=true; tankG.add(weld);}
+for(const fx of[-1.35,1.35])for(const fz of[-0.45,0.45])
+  cyl(0.055,0.055,0.09,M.steel,fx,-1.04,fz,tankG,6);
+tubeBetween(V3(-0.16,-1.0,0.35),V3(0.16,-1.0,0.35),0.032,M.red,tankG);
+tubeBetween(V3(0,-1.0,0.19),V3(0,-1.0,0.51),0.032,M.red,tankG);
+const plate=box(0.58,0.36,0.03,M.brass,0.62,-0.08,0.8,tankG,0.02);
+for(const px of[0.38,0.86])for(const py of[-0.21,0.05]) sph(0.028,M.steelDark,px,py,0.83,tankG);
+const eye=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.035,10,28),M.steelDark);
+eye.position.set(0.15,1.02,-0.35); eye.castShadow=true; tankG.add(eye);
 tankG.position.set(-0.15,1.18,-0.15);
 // stored-air fill disc inside tank front (visible level)
 const fillDisc=cyl(0.72,0.72,0.06,M.airBlue,0,0,0.78,tankG,36); fillDisc.rotation.x=Math.PI/2;
@@ -224,6 +282,11 @@ for(const ry of[0.42,1.55,2.68]){const ring=new THREE.Mesh(new THREE.TorusGeomet
   ring.position.set(0,ry,0); ring.rotation.x=Math.PI/2; ring.castShadow=true; pumpG.add(ring);}
 cyl(0.4,0.4,0.22,M.steelDark,0,2.82,0,pumpG); // head cap
 cyl(0.13,0.13,0.3,M.brass,0.34,2.82,0,pumpG).rotation.z=Math.PI/2; // outlet stub
+// V2: barrel shine stripe + head bolts (detail, same locked diagram style)
+const shine=cyl(0.032,0.032,2.05,std(0xffffff,0.25,0.2,{transparent:true,opacity:0.38}),-0.2,1.55,0.27,pumpG,12);
+shine.castShadow=false;
+for(let bi=0;bi<4;bi++){const ba=bi/4*Math.PI*2+0.4;
+  cyl(0.045,0.045,0.09,M.steel,Math.cos(ba)*0.3,2.95,Math.sin(ba)*0.3,pumpG,6);}
 // piston + seal + rod (rod length animated)
 const piston=cyl(0.29,0.29,0.3,M.steelDark,0,1.2,0,pumpG,32);
 const sealRing=new THREE.Mesh(new THREE.TorusGeometry(0.29,0.05,10,32),M.grip);
@@ -235,7 +298,10 @@ const rod=dynTube(0.055,M.chrome,pumpG);
 // T handle
 const handleG=new THREE.Group(); pumpG.add(handleG);
 const handleBar=cyl(0.07,0.07,1.35,M.steelDark,0,0,0,handleG); handleBar.rotation.z=Math.PI/2;
-for(const hx of[-0.62,0.62]){const grip=cyl(0.105,0.105,0.42,M.grip,hx,0,0,handleG); grip.rotation.z=Math.PI/2;}
+for(const hx of[-0.62,0.62]){const grip=cyl(0.105,0.105,0.42,M.grip,hx,0,0,handleG); grip.rotation.z=Math.PI/2;
+  for(let gi=0;gi<4;gi++){const rib=new THREE.Mesh(new THREE.TorusGeometry(0.108,0.016,8,24),M.steelDark);
+    rib.position.set(hx-0.14+gi*0.095,0,0); rib.rotation.y=Math.PI/2; handleG.add(rib);}
+  sph(0.085,M.redDark,hx+(hx<0?-0.23:0.23),0,0,handleG);}
 cyl(0.11,0.13,0.3,M.redDark,0,-0.18,0,handleG);
 // cooling fins (grow in)
 const finsG=new THREE.Group(); pumpG.add(finsG);
@@ -264,13 +330,35 @@ for(const rz of[0.7,-0.7]){const bar=box(0.34,0.07,0.05,M.glowRed,0,-0.18,0.36,b
 
 // ---------- motor + flywheel + belt + fan ----------
 const motorG=new THREE.Group(); scene.add(motorG);
-box(1.15,0.95,0.95,M.orange,0,0.48,0,motorG,0.16);
-for(let i=0;i<5;i++) box(1.18,0.08,0.98,M.redDark,0,0.2+i*0.18,0,motorG,0.03);
-box(0.5,0.34,0.5,M.steelDark,0,1.1,0,motorG,0.06); // terminal box
-const motorShaft=cyl(0.07,0.07,0.5,M.chrome,0,0.48,0.62,motorG); motorShaft.rotation.x=Math.PI/2;
-const pulley=cyl(0.24,0.24,0.14,M.steelDark,0,0.48,0.82,motorG,28); pulley.rotation.x=Math.PI/2;
-const pulleyMark=box(0.07,0.4,0.05,M.yellow,0,0.48,0.9,motorG,0.02);
-box(1.3,0.12,1.1,M.steelDark,0,0.02,0,motorG,0.04);
+// V2 real motor: cylindrical finned body (axis z), end bells, terminal box,
+// capacitor hump (orange is only an accent), feet, shaft, grooved pulley
+const motorBody=cyl(0.54,0.54,1.0,M.motor,0,0.56,-0.18,motorG,40); motorBody.rotation.x=Math.PI/2;
+for(let i=0;i<7;i++){const rib=new THREE.Mesh(new THREE.TorusGeometry(0.555,0.034,10,44),M.motorDark);
+  rib.position.set(0,0.56,-0.55+i*0.115); rib.castShadow=true; motorG.add(rib);}
+const frontBell=cyl(0.42,0.54,0.22,M.motorDark,0,0.56,0.38,motorG,36); frontBell.rotation.x=Math.PI/2;
+const rearBell=cyl(0.47,0.4,0.2,M.motorDark,0,0.52,-0.6,motorG,36); rearBell.rotation.x=Math.PI/2;
+for(let i=0;i<8;i++){const va=i/8*Math.PI*2; // front vent slots
+  const vent=box(0.07,0.2,0.04,M.grip,Math.cos(va)*0.27,0.56+Math.sin(va)*0.27,0.5,motorG,0.02);
+  vent.rotation.z=va+Math.PI/2;}
+for(let i=0;i<4;i++){const ba=i/4*Math.PI*2+0.4; // end-bell bolts
+  cyl(0.04,0.04,0.08,M.steel,Math.cos(ba)*0.44,0.56+Math.sin(ba)*0.44,0.49,motorG,6).rotation.x=Math.PI/2;}
+for(let i=0;i<12;i++){const fa=i/12*Math.PI*2; // axial cooling fins around body
+  const fin=box(0.07,0.16,0.9,M.motorDark,Math.cos(fa)*0.57,0.56+Math.sin(fa)*0.57,-0.18,motorG,0.02);
+  fin.rotation.z=fa+Math.PI/2;}
+const stripe=new THREE.Mesh(new THREE.TorusGeometry(0.548,0.028,10,44),M.orange);
+stripe.position.set(0,0.56,0.2); motorG.add(stripe);
+box(0.56,0.36,0.6,M.steelDark,0.1,1.22,-0.18,motorG,0.07); // terminal box
+cyl(0.07,0.07,0.16,M.grip,0.42,1.22,-0.18,motorG,14).rotation.z=Math.PI/2; // cable gland
+const capacitor=cyl(0.17,0.17,0.62,M.orange,-0.4,1.08,-0.18,motorG,24); capacitor.rotation.x=Math.PI/2;
+cyl(0.17,0.14,0.09,M.steelDark,-0.4,1.08,0.16,motorG,24).rotation.x=Math.PI/2;
+for(const fx of[-0.32,0.32]){box(0.24,0.3,0.8,M.motorDark,fx,0.16,-0.05,motorG,0.04);
+  cyl(0.05,0.05,0.08,M.steel,fx,0.1,0.28,motorG,6);}
+box(1.25,0.11,1.15,M.steelDark,0,0.02,-0.02,motorG,0.04); // mounting plate
+const motorShaft=cyl(0.07,0.07,0.5,M.chrome,0,0.56,0.66,motorG); motorShaft.rotation.x=Math.PI/2;
+const pulley=cyl(0.24,0.24,0.15,M.steelDark,0,0.56,0.86,motorG,32); pulley.rotation.x=Math.PI/2;
+for(const gz of[0.8,0.92]){const groove=new THREE.Mesh(new THREE.TorusGeometry(0.245,0.022,8,36),M.grip);
+  groove.position.set(0,0.56,gz); motorG.add(groove);}
+const pulleyMark=box(0.07,0.4,0.05,M.yellow,0,0.56,0.95,motorG,0.02);
 const flyG=new THREE.Group(); scene.add(flyG); // flywheel/crank, axis z
 const flyRim=new THREE.Mesh(new THREE.TorusGeometry(0.62,0.09,14,48),M.steelDark);
 flyRim.castShadow=true; flyG.add(flyRim);
@@ -279,7 +367,7 @@ cyl(0.16,0.16,0.22,M.steelDark,0,0,0,flyG,24).rotation.x=Math.PI/2;
 const crankPin=cyl(0.07,0.07,0.3,M.brass,0,0.42,0.12,flyG,18); crankPin.rotation.x=Math.PI/2;
 sph(0.09,M.yellow,0,0.62,0.1,flyG); // rim marker, rotation readable
 const conRod=dynTube(0.06,M.steel,scene);
-const beltTop=dynTube(0.045,M.grip,scene), beltBot=dynTube(0.045,M.grip,scene);
+const beltTop=dynTube(0.055,M.grip,scene), beltBot=dynTube(0.055,M.grip,scene);
 // fan on motor side (blades spin, throws heat)
 const fanG=new THREE.Group(); scene.add(fanG);
 const fanRing=new THREE.Mesh(new THREE.TorusGeometry(0.46,0.05,10,40),M.steelDark);
@@ -289,8 +377,17 @@ for(let k=0;k<6;k++){const bl=box(0.16,0.4,0.04,M.yellow,0,0.24,0,fanBlades,0.05
   const holder=new THREE.Group(); holder.rotation.z=k/6*Math.PI*2;
   fanBlades.add(holder); holder.add(bl); bl.position.set(0.08,0.24,0); bl.rotation.y=0.6;}
 cyl(0.13,0.13,0.14,M.steelDark,0,0,0,fanG,20).rotation.x=Math.PI/2;
+// V2 fan guard rings/spokes so it reads as a fan, clear of the gauge
+for(const gr of[0.18,0.32]){const guard=new THREE.Mesh(new THREE.TorusGeometry(gr,0.016,8,40),M.steel);
+  guard.position.z=0.09; fanG.add(guard);}
+for(let k=0;k<6;k++){const ga=k/6*Math.PI*2;
+  tubeBetween(V3(0,0,0.09),V3(Math.cos(ga)*0.46,Math.sin(ga)*0.46,0.09),0.014,M.steel,fanG);}
+const fanBracket=new THREE.Group(); scene.add(fanBracket);
+tubeBetween(V3(1.35,2.95,0.05),V3(1.98,3.28,0.24),0.045,M.steelDark,fanBracket);
+tubeBetween(V3(1.55,2.14,0.05),V3(1.92,3.18,0.2),0.04,M.steelDark,fanBracket);
+box(0.3,0.1,0.3,M.steelDark,1.5,2.12,0.05,fanBracket,0.03);
 const heatArrows=new THREE.Group(); scene.add(heatArrows);
-for(let i=0;i<3;i++) arrow(V3(0,0,0),V3(0.85,0.35,0),0.045,M.glowOrange,heatArrows)
+for(let i=0;i<3;i++) arrow(V3(0,0,0),V3(0.55,0.28,0),0.045,M.glowOrange,heatArrows)
   .position.set(0,i*0.34-0.34,0);
 
 // ---------- gauge + pressure switch ----------
@@ -314,7 +411,11 @@ tubeBetween(V3(0,-0.35,0),V3(0,-0.8,-0.2),0.055,M.brass,switchG);
 const cable1=dynTube(0.04,M.grip,scene), cable2=dynTube(0.04,M.grip,scene);
 const gaugeStand=dynTube(0.045,M.steelDark,scene);
 // outlet hose tank -> tyre + puff
-const hoseSegs=[]; for(let i=0;i<14;i++) hoseSegs.push(dynTube(0.055,M.hose,scene));
+const HOSE_N=28;
+const hoseSegs=[]; for(let i=0;i<HOSE_N;i++) hoseSegs.push(dynTube(0.056,M.hose,scene));
+const hoseJoints=[]; for(let i=0;i<=HOSE_N;i++){const j=sph(0.057,M.hose,0,0,0,scene); hoseJoints.push(j);}
+const hoseStartConn=sph(0.085,M.brass,0,0,0,scene);
+const hoseEndConn=cyl(0.075,0.09,0.2,M.brass,0,0,0,scene,16);
 const puffDots=[];
 for(let i=0;i<16;i++){const d=sph(0.06,M.white,0,0,0,scene); d.castShadow=false;
   d.userData.ph=i/16; puffDots.push(d);}
@@ -322,6 +423,16 @@ for(let i=0;i<16;i++){const d=sph(0.06,M.white,0,0,0,scene); d.castShadow=false;
 const airDots=[];
 for(let i=0;i<18;i++){const d=sph(0.055,M.airBlue,0,0,0,scene); d.castShadow=false;
   d.userData.ph=i/18; airDots.push(d);}
+// intake air dots (upstroke: air drawn INTO barrel head, never reverse hose flow)
+const intakeDots=[];
+for(let i=0;i<10;i++){const d=sph(0.05,M.airBlue,0,0,0,scene); d.castShadow=false;
+  d.userData.ph=i/10; intakeDots.push(d);}
+// belt dashes: move with belt linear speed, direction matches clockwise pulleys
+const beltDashes=[];
+for(let i=0;i<16;i++){const d=box(0.15,0.07,0.07,M.steel,0,0,0,scene,0.02);
+  d.castShadow=false; d.userData.ph=i/16; beltDashes.push(d);}
+// flywheel support arm from pump body to hub (nothing floats)
+const flyArm=dynTube(0.05,M.steelDark,scene);
 // back-pressure arrows (line 5)
 const fightGrp=new THREE.Group(); scene.add(fightGrp);
 for(let i=0;i<3;i++) arrow(V3(0.7,0,0),V3(0.05,0,0),0.05,M.glowRed,fightGrp).position.y=i*0.4-0.4;
@@ -333,24 +444,24 @@ emptyRing.rotation.y=Math.PI/2; emptyRing.position.set(-0.15,1.18,0.75); scene.a
 pumpG.position.set(-1.55,0,0.1);
 motorG.position.set(0.95,2.12,-0.15);
 flyG.position.set(-1.55,2.62,0.72);
-fanG.position.set(1.72,2.6,0.35);
-gaugeG.position.set(1.55,1.95,0.85);
-switchG.position.set(0.55,2.35,0.72);
+fanG.position.set(1.98,3.28,0.3);
+gaugeG.position.set(1.18,1.78,0.9);
+switchG.position.set(0.45,2.5,0.78);
 valveG.position.set(-0.8,2.62,0.35);
 
 // ---------- camera ----------
 const POSE={
- HOOK:{p:V3(1.2,2.5,11.4),l:V3(-0.1,2.05,0),f:44},
- PISTON:{p:V3(0.7,2.8,9.0),l:V3(-1.1,2.3,0),f:44},
- GAUGE:{p:V3(2.2,2.4,9.2),l:V3(0.2,1.9,0.3),f:44},
- EMPTY:{p:V3(1.5,2.4,11.2),l:V3(-0.1,1.9,0),f:44},
- TANK:{p:V3(1.1,2.7,11.6),l:V3(-0.2,2.1,0),f:44},
- FIGHT:{p:V3(0.4,3.0,9.8),l:V3(-0.9,2.7,0),f:44},
- MOTOR:{p:V3(1.7,3.1,10.2),l:V3(-0.2,2.7,0),f:44},
- HEAT:{p:V3(1.0,3.5,9.4),l:V3(-0.9,3.3,0),f:44},
- VALVE:{p:V3(1.5,2.9,9.4),l:V3(-0.7,2.7,0.2),f:44},
- SWITCH:{p:V3(1.6,2.8,10.8),l:V3(0.1,2.5,0.3),f:44},
- PAYOFF:{p:V3(1.2,2.5,11.4),l:V3(-0.1,2.05,0),f:44},
+ HOOK:{p:V3(0.9,2.25,14.3),l:V3(0,2.08,0),f:44},
+ PISTON:{p:V3(0.3,2.55,12.9),l:V3(-0.55,2.43,0),f:44},
+ GAUGE:{p:V3(1.4,2.15,12.8),l:V3(0.1,2.03,0.3),f:44},
+ EMPTY:{p:V3(1.1,2.15,14.2),l:V3(0,2.03,0),f:44},
+ TANK:{p:V3(0.9,2.40,14.4),l:V3(-0.1,2.18,0),f:44},
+ FIGHT:{p:V3(0.2,2.70,12.8),l:V3(-0.65,2.78,0),f:44},
+ MOTOR:{p:V3(1.3,2.80,13.4),l:V3(-0.1,2.78,0),f:44},
+ HEAT:{p:V3(0.7,3.20,12.6),l:V3(-0.55,3.38,0),f:44},
+ VALVE:{p:V3(1.1,2.60,12.6),l:V3(-0.45,2.78,0.2),f:44},
+ SWITCH:{p:V3(1.3,2.50,13.8),l:V3(0,2.58,0.3),f:44},
+ PAYOFF:{p:V3(0.9,2.25,14.3),l:V3(0,2.08,0),f:44},
 };
 const CUES=[
  {t:0,pose:'HOOK',name:'hook'},
@@ -392,7 +503,7 @@ const LABELS=[
  {txt:'MOTOR + CRANK',t0:T.motor,t1:LE(6)+0.8,at:()=>V3(0.95,2.75,0.4),dx:0.05,dy:-0.09},
  {txt:'COOLING FINS',t0:T.fins,t1:LE(9)+0.7,at:()=>V3(pumpG.position.x,4.35,0.3),dx:-0.1,dy:-0.05},
  {txt:'ONE-WAY VALVE',t0:T.valve,t1:LE(10)+0.8,at:()=>V3(-0.8,2.62,0.55),dx:0.14,dy:-0.06},
- {txt:'PRESSURE SWITCH',t0:T.switch,t1:LE(11)+0.8,at:()=>V3(0.55,2.45,0.85),dx:0.1,dy:-0.10},
+ {txt:'PRESSURE SWITCH',t0:T.switch,t1:LE(11)+0.8,at:()=>V3(0.45,2.6,0.9),dx:0.1,dy:-0.10},
 ];
 function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
 
@@ -406,6 +517,54 @@ function pressureAt(t){
   p=lerp(p,0.62,sstep(T.use,T.falls+0.4,t));                 // air used, falls
   p=lerp(p,0.97,sstep(T.starts,LE(13)+0.6,t));               // restarts, refills
   return p;
+}
+// ---------- PHYSICS (V2 natural movement) ----------
+// Hand-pump stroke phase: continuous across speed change (fight beat slower).
+function pumpPhase(t){
+  const t5=LS(5);
+  return t<t5 ? t*3.6 : t5*3.6+(t-t5)*2.6;
+}
+// Shaped stroke: dwell at both ends, downstroke slows as pressure resists.
+// Returns -1..1 (1 = handle fully up). Handle and piston share this exactly.
+function strokeShape(ph){
+  const s=Math.sin(ph);
+  return Math.sign(s)*Math.pow(Math.abs(s),0.72);
+}
+// Flywheel angle with inertia: gradual spin-up, coast-down at switch stop,
+// gradual restart at cut-in. omega max 7.5 rad/s, smoothstep velocity ramps.
+const OMEGA=7.5, T_MOTOR_START=T.motor-0.25, T_STOP=T.full-0.15, T_RESTART=T.starts;
+function rampIntegral(t,t0,dur){ // integral of smoothstep velocity 0->1
+  if(t<=t0) return 0;
+  if(t>=t0+dur) return (t-t0)-dur*0.5;
+  const u=(t-t0)/dur; return dur*(u*u*u-0.5*u*u*u*u);
+}
+function coastIntegral(t,t0,dur){ // integral of velocity 1->0 (smoothstep down)
+  if(t<=t0) return 0;
+  if(t>=t0+dur) return dur*0.5;
+  const u=(t-t0)/dur; return dur*(u-(u*u*u-0.5*u*u*u*u));
+}
+function flyAngleAt(t){
+  // angle travelled (positive), rotation.z = -travel (clockwise from camera)
+  let travel=rampIntegral(Math.min(t,T_STOP),T_MOTOR_START,1.7)*OMEGA;
+  if(t>T_STOP) travel+=coastIntegral(Math.min(t,T_RESTART),T_STOP,1.9)*OMEGA;
+  if(t>T_RESTART) travel+=rampIntegral(t,T_RESTART,1.5)*OMEGA;
+  return -travel;
+}
+function flyOmegaAt(t){ // signed angular velocity
+  const vel=(tt,t0,dur,up)=>{ if(tt<=t0) return up?0:1; if(tt>=t0+dur) return up?1:0;
+    const u=(tt-t0)/dur, sm=u*u*(3-2*u); return up?sm:1-sm; };
+  let v=0;
+  if(t<T_STOP) v=vel(t,T_MOTOR_START,1.7,true);
+  else if(t<T_RESTART) v=vel(t,T_STOP,1.9,false);
+  else v=vel(t,T_RESTART,1.5,true);
+  return -v*OMEGA;
+}
+// Exact slider-crank: piston height from crank angle, rod length constant.
+// Crank centre local y=0.72 (flyG.y-pumpG.y), r=0.42, rod L=0.83.
+const CRANK_R=0.42, ROD_L=0.83, CRANK_CY=0.72;
+function sliderPistonY(theta){ // theta = flyG.rotation.z, pin local (0,r)
+  const pinX=-Math.sin(theta)*CRANK_R, pinY=CRANK_CY+Math.cos(theta)*CRANK_R;
+  return pinY+Math.sqrt(Math.max(0.01,ROD_L*ROD_L-pinX*pinX));
 }
 function update(t){
   const c=camAt(t);camera.position.copy(c.p);camera.lookAt(c.l);camera.rotateZ(c.roll||0);
@@ -421,34 +580,58 @@ function update(t){
   const eValve=sstep(T.valve-0.45,T.valve+0.6,t);
   const eSwitch=sstep(T.switch-0.45,T.switch+0.6,t);
   const heatAmt=sstep(T.heat-0.4,T.leak+0.5,t)*(1-sstep(T.fins,T.fan+0.9,t)*0.85);
-  const motorOn=eMotor>0.5 && !(t>T.full-0.15&&t<T.starts);
+  const motorOn=eMotor>0.5 && !(t>T_STOP&&t<T_RESTART); // powered; flywheel still coasts
   const pumping=(t<T.stop||(t>LS(4)&&t<T.arms)) && eMotor<0.5;
 
   // tank grows, pump lifts onto it and barrel stays tall
-  tankG.scale.setScalar(Math.max(0.001,eTank));
+  const tankGrow=eTank<=0?0.001:easeOutBack(eTank); // grows, slight settle overshoot
+  tankG.scale.setScalar(Math.max(0.001,tankGrow));
   tankG.visible=eTank>0.02;
+  // weight settle: feet squash briefly as tank reaches full size
+  const settle=Math.exp(-Math.pow((eTank-0.92)*7,2))*0.1;
+  tankG.scale.y=Math.max(0.001,tankGrow)*(1-settle*0.5);
+  tankG.position.y=1.18-settle*0.06;
   pumpG.position.y=lerp(0,1.72,eTank);
   pumpG.position.x=lerp(-1.55,-1.45,eTank);
   feetG.scale.setScalar(Math.max(0.001,1-eTank));
-  feetG.visible=eTank<0.95; pedestal.visible=eTank>0.3; pedestal.scale.y=Math.max(0.01,eTank); pedestal.position.set(pumpG.position.x,1.95+0.25*eTank,0.1);
+  feetG.visible=eTank<0.95;
+  // pedestal always spans tank top plate -> pump base (mounted, never floating)
+  pedestal.visible=eTank>0.25;
+  { const plateTop=tankG.position.y+0.93*tankGrow, pumpBase=pumpG.position.y+0.32;
+    const ph=Math.max(0.08,pumpBase-plateTop+0.3);
+    pedestal.scale.y=ph/0.5;
+    pedestal.position.set(pumpG.position.x,(plateTop+pumpBase)/2-0.08,0.1); }
   const press=pressureAt(t);
   fillDisc.scale.set(1,Math.max(0.05,press),1);
   fillDisc.position.y=-0.72+0.72*press;
   fillDisc.visible=false;
 
-  // piston motion: hand pumping (slow, strains) vs crank (fast)
+  // piston motion PHYSICS: hand stroke shaped easing; crank exact slider-crank.
+  // Handle Y is derived from piston Y below, so they can never diverge.
   let pistonY; // local, barrel interior 0.65..2.45
-  const crankAngle=-(t*7.5);
+  const crankAngle=flyAngleAt(t);
+  const omega=flyOmegaAt(t);
+  const ph=pumpPhase(t);
+  const amp=lerp(0.8,0.52,sstep(LS(5),LS(5)+1.2,t)); // strokes shorten vs tank pressure
+  let pistonVel=0; // local units/sec, negative = downstroke (compression)
   if(eMotor<0.5){
-    const speed=t>LS(5)?2.6:3.6, amp=t>LS(5)?0.55:0.8;
-    const ph=Math.sin(t*speed)*amp;
-    pistonY=pumping?1.55+ph:1.55+Math.sin(T.stop*3.6)*0.8*(1-sstep(T.stop,T.stop+0.4,t));
-    if(t>=T.arms) pistonY=lerp(pistonY,1.55,sstep(T.arms,T.motor,t));
+    const shaped=strokeShape(ph);
+    if(pumping){
+      pistonY=1.55+shaped*amp;
+      const dPh=t<LS(5)?3.6:2.6;
+      pistonVel=(strokeShape(ph+0.02)-strokeShape(ph-0.02))/0.04*dPh*amp;
+    } else {
+      // handle released at stop: settles to rest with easing, no teleport
+      const restY=1.55+strokeShape(pumpPhase(T.stop))*0.8;
+      pistonY=lerp(restY,1.55,sstep(T.stop,T.stop+0.9,t));
+      pistonVel=0;
+    }
+    if(t>=T.arms) pistonY=lerp(pistonY,sliderPistonY(crankAngle),sstep(T.arms,T.motor+0.3,t));
   } else {
-    pistonY=1.55+Math.cos(crankAngle)*0.42;
-    if(!motorOn) pistonY=1.55+Math.cos(-(T.full-0.15)*7.5)*0.42; // frozen at stop
-    if(t>=T.starts) pistonY=1.55+Math.cos(-((T.full-0.15)+(t-T.starts))*7.5)*0.42;
+    pistonY=sliderPistonY(crankAngle);
+    pistonVel=(sliderPistonY(crankAngle+0.02)-sliderPistonY(crankAngle-0.02))/0.04*omega;
   }
+  const downstroke=pistonVel<-0.12, upstroke=pistonVel>0.12;
   piston.position.y=pistonY; sealRing.position.y=pistonY+0.16;
   // trapped air column above piston to head (2.72)
   const colH=Math.max(0.08,2.72-(pistonY+0.15));
@@ -467,36 +650,52 @@ function update(t){
   flyG.scale.setScalar(Math.max(0.001,eMotor)); flyG.visible=eMotor>0.02;
   flyG.position.set(pumpG.position.x,2.62+ (eTank-1)*0 ,0.72);
   flyG.position.y=pumpG.position.y+0.72;
-  let flyAngle=crankAngle;
-  if(t>T.full-0.15&&t<T.starts) flyAngle=-((T.full-0.15)*7.5);
-  if(t>=T.starts) flyAngle=-(((T.full-0.15)+(t-T.starts))*7.5);
-  flyG.rotation.z=motorOn||t>T.full-0.15?flyAngle:crankAngle;
-  pulleyMark.rotation.z=flyAngle*2.6;
+  const flyAngle=crankAngle; // inertia profile, gradual start/coast/restart
+  flyG.rotation.z=flyAngle;
+  // belt: linear speed equal both pulleys -> small pulley spins 0.62/0.24=2.58x,
+  // same rotational direction (open belt, no slip, no reverse)
+  pulleyMark.rotation.z=flyAngle*(0.62/0.24);
+  flyArm.userData.set(V3(pumpG.position.x+0.15,pumpG.position.y+0.55,0.35),
+    V3(flyG.position.x,flyG.position.y,0.66));
+  flyArm.visible=eMotor>0.35;
   // crank pin world -> piston crosshead (front z plane to barrel centre)
   const pinLocal=V3(Math.sin(-flyG.rotation.z)*0.42,Math.cos(flyG.rotation.z)*0.42,0.14);
   // pin offset rotates with flywheel: local (0,0.42) rotated by rotation.z
   const ca=Math.cos(flyG.rotation.z),sa=Math.sin(flyG.rotation.z);
   const pin=V3(flyG.position.x+(0*ca-0.42*sa),flyG.position.y+(0*sa+0.42*ca),0.86);
-  const cross=V3(pumpG.position.x,pumpG.position.y+pistonY-0.1,0.3);
+  const cross=V3(pumpG.position.x,pumpG.position.y+pistonY,0.5);
   conRod.userData.set(pin,cross); conRod.visible=eMotor>0.4;
   // belt motor pulley (0.95,2.6,0.67) to flywheel rim
   const beltZ=0.72;
-  beltTop.userData.set(V3(flyG.position.x,flyG.position.y+0.6,beltZ),V3(0.95,2.84,beltZ));
-  beltBot.userData.set(V3(flyG.position.x,flyG.position.y-0.6,beltZ),V3(0.95,2.36,beltZ));
+  beltTop.userData.set(V3(flyG.position.x,flyG.position.y+0.6,beltZ),V3(0.95,2.92,beltZ));
+  beltBot.userData.set(V3(flyG.position.x,flyG.position.y-0.6,beltZ),V3(0.95,2.44,beltZ));
   beltTop.visible=beltBot.visible=eMotor>0.4;
+  // belt dashes travel at belt linear speed: clockwise => top run L->R, bottom R->L
+  { const beltTravel=-flyAngle*0.62; // metres of belt travelled
+    const topA=V3(flyG.position.x,flyG.position.y+0.6,beltZ), topB=V3(0.95,2.92,beltZ);
+    const botA=V3(0.95,2.44,beltZ), botB=V3(flyG.position.x,flyG.position.y-0.6,beltZ);
+    const topLen=topA.distanceTo(topB), botLen=botA.distanceTo(botB), loop=topLen+botLen;
+    beltDashes.forEach(d=>{ d.visible=eMotor>0.4; if(!d.visible) return;
+      let u=((beltTravel/loop)+d.userData.ph)%1; if(u<0)u+=1;
+      const dist=u*loop;
+      if(dist<topLen){ d.position.copy(topA).lerp(topB,dist/topLen); d.rotation.z=0.06; }
+      else { d.position.copy(botA).lerp(botB,(dist-topLen)/botLen); d.rotation.z=0.06; } }); }
   // fan + heat
   fanG.scale.setScalar(Math.max(0.001,eFins)); fanG.visible=eFins>0.02;
-  if(motorOn||eFins>0.5) fanBlades.rotation.z=-t*16;
+  fanBracket.visible=eFins>0.35;
+  fanBlades.rotation.z=flyAngle*(0.62/0.24); // fan on motor shaft: same coast profile
   finsG.scale.set(Math.max(0.001,eFins),1,Math.max(0.001,eFins));
   finsG.visible=eFins>0.02;
-  heatShell.material.opacity=heatAmt*0.5;
+  // heat grows with compression pressure, not just time
+  const heatPhys=heatAmt*clamp01((press-0.45)*1.7);
+  heatShell.material.opacity=heatPhys*0.55;
   heatLight.position.set(pumpG.position.x,pumpG.position.y+2.5,1.2);
-  heatLight.intensity=heatAmt*14;
+  heatLight.intensity=heatPhys*15;
   heatArrows.visible=eFins>0.5&&t<LE(9)+0.8;
-  heatArrows.position.set(2.25,2.6,0.4);
+  heatArrows.position.set(2.42,3.28,0.45);
   heatArrows.children.forEach((a,i)=>{a.position.x=Math.sin(t*4+i)*0.08;});
   // seal leak hiss during heat beat
-  const leaking=t>T.leak-0.6&&t<LE(8)+0.7;
+  const leaking=t>T.leak-0.6&&t<LE(8)+0.7&&press>0.8; // hiss only at high pressure
   leakDots.forEach(d=>{d.visible=leaking; if(!leaking)return;
     const u=((t*1.6+d.userData.ph)%1);
     const an=d.userData.ph*Math.PI*2;
@@ -517,40 +716,69 @@ function update(t){
   // gauge + switch
   gaugeG.scale.setScalar(Math.max(0.001,Math.max(sstep(T.hundred-1.6,T.hundred-0.6,t),eTank)));
   gaugeG.visible=t>T.hundred-1.7;
-  gaugeG.position.set(lerp(-0.35,1.55,eTank),lerp(0.95,1.95,eTank),0.85);
-  gaugeStand.userData.set(V3(gaugeG.position.x,0.02,0.8),V3(gaugeG.position.x,gaugeG.position.y-0.42,0.82));
-  gaugeStand.visible=gaugeG.visible&&eTank<0.9;
-  needlePivot.rotation.z=lerp(Math.PI*0.75,-Math.PI*0.75,press);
+  gaugeG.position.set(1.18,1.78,0.9); // fixed place whole video (consistency)
+  gaugeStand.userData.set(V3(gaugeG.position.x,0.02,0.86),V3(gaugeG.position.x,gaugeG.position.y-0.42,0.88));
+  gaugeStand.visible=gaugeG.visible;
+  { // needle inertia: lags pressure slightly, tiny overshoot ring at stop/restart,
+    // faint vibration while motor runs. Never jumps.
+    const pressLag=pressureAt(Math.max(0,t-0.28));
+    let needleP=0.62*press+0.38*pressLag;
+    for(const te of[T.full,T.starts]){ const dt=t-te;
+      if(dt>0&&dt<1.4) needleP+=0.018*Math.exp(-dt*3.2)*Math.sin(dt*17); }
+    if(Math.abs(omega)>0.5) needleP+=Math.sin(t*39)*0.0035*Math.abs(omega)/OMEGA;
+    needlePivot.rotation.z=lerp(Math.PI*0.75,-Math.PI*0.75,clamp01(needleP)); }
   switchG.scale.setScalar(Math.max(0.001,eSwitch)); switchG.visible=eSwitch>0.02;
   switchLamp.material=motorOn?M.glowGreen:M.glowRed;
-  cable1.userData.set(V3(0.55,2.1,0.6),V3(0.8,2.45,0.3));
-  cable2.userData.set(V3(0.8,2.45,0.3),V3(0.95,2.9,0.1));
+  cable1.userData.set(V3(0.45,2.18,0.65),V3(0.75,2.55,0.3));
+  cable2.userData.set(V3(0.75,2.55,0.3),V3(1.03,3.2,0.1));
   cable1.visible=cable2.visible=eSwitch>0.4;
 
   // hose: pump head -> tyre early; tank outlet -> tyre later (same tyre valve)
   const hoseStart=headW.clone().lerp(V3(1.35,1.75,0.55),eTank);
   const hosePts=[];
-  for(let i=0;i<=14;i++){const u=i/14;
+  for(let i=0;i<=HOSE_N;i++){const u=i/HOSE_N;
     const p=hoseStart.clone().lerp(valvePos,u);
-    p.y-=Math.sin(u*Math.PI)*(0.85-eTank*0.35);
+    p.y-=Math.sin(u*Math.PI)*(0.85-eTank*0.35)*(1-0.38*press); // pressurised hose stiffens/straightens
     p.z+=Math.sin(u*Math.PI)*0.55;
     hosePts.push(p);}
-  for(let i=0;i<14;i++) hoseSegs[i].userData.set(hosePts[i],hosePts[i+1]);
+  for(let i=0;i<HOSE_N;i++) hoseSegs[i].userData.set(hosePts[i],hosePts[i+1]);
+  for(let i=0;i<=HOSE_N;i++) hoseJoints[i].position.copy(hosePts[i]);
+  hoseStartConn.position.copy(hoseStart);
+  hoseEndConn.position.copy(valvePos).add(V3(0.04,0.06,0.02));
+  hoseEndConn.rotation.z=0.7;
   // air dots along hose while pumping / motor running; into tank during fill beats
-  const flowing=pumping||motorOn;
+  // air moves ONLY on compression (downstroke), always pump -> tyre/tank.
+  // Dot phase advances with stroke count, so no reverse flow, no teleport.
+  const flowing=downstroke&&(pumping||eMotor>0.4);
+  const flowPhase=eMotor>0.4?(-flyAngle/(Math.PI*2)):(ph/(Math.PI*2));
   airDots.forEach(d=>{d.visible=flowing; if(!flowing)return;
-    const u=((t*0.55+d.userData.ph)%1);
-    const seg=Math.min(13,Math.floor(u*14)), fu=u*14-seg;
+    let u=((flowPhase*0.9+d.userData.ph)%1); if(u<0)u+=1;
+    const seg=Math.min(HOSE_N-1,Math.floor(u*HOSE_N)), fu=u*HOSE_N-seg;
     d.position.copy(hosePts[seg]).lerp(hosePts[seg+1],fu);});
+  // intake: on upstroke air is drawn into the barrel head from the room
+  intakeDots.forEach(d=>{ const show=upstroke&&eMotor<0.5&&pumping;
+    d.visible=show; if(!show)return;
+    const u=((ph/(Math.PI*2)*1.4+d.userData.ph)%1);
+    const head=V3(pumpG.position.x-0.42,pumpG.position.y+2.82,0.35);
+    d.position.set(head.x-0.75+u*0.75,head.y+0.35-u*0.35+Math.sin(d.userData.ph*20)*0.08,head.z); });
   // tyre inflates a touch
-  const tyreScale=0.94+0.09*sstep(T.push,T.hundred+0.5,t);
-  tyreG.scale.setScalar(tyreScale);
+  // tyre inflates stroke by stroke, each stroke adds less as pressure rises;
+  // sidewall bulges out (z), rim/bead stays seated (rim counter-scaled)
+  const strokesDone=Math.max(0,ph/(Math.PI*2)-0.2);
+  const inflation=t<T.stop?1-Math.exp(-0.5*strokesDone)
+    :1-Math.exp(-0.5*Math.max(0,pumpPhase(T.stop)/(Math.PI*2)-0.2));
+  const tyreScale=0.94+0.09*clamp01(inflation/0.92);
+  tyreG.scale.set(tyreScale,tyreScale,1);
+  tyreMesh.scale.z=1+(tyreScale-0.94)*2.4; // sidewall bulge
+  rimRing.scale.set(1/tyreScale,1/tyreScale,1); // bead stays on rim
   // empty ring + fight arrows
   emptyRing.visible=t>T.nothing-0.4&&t<LS(4)+0.3;
   emptyRing.scale.setScalar(1+Math.sin(t*5)*0.05);
   fightGrp.visible=t>T.fights-0.4&&t<LE(5)+0.6;
   fightGrp.position.set(pumpG.position.x+0.55,pumpG.position.y+1.9,0.55);
   fightGrp.children.forEach((a,i)=>{a.position.x=Math.sin(t*6+i*1.3)*0.07;});
+  dust.forEach(d=>{d.position.x+=Math.sin(t*0.35+d.userData.ph)*0.0012;
+    d.position.y+=Math.cos(t*0.28+d.userData.ph)*0.0009;});
   // outlet puff when air used
   const puffing=t>T.use&&t<T.use+1.5;
   puffDots.forEach(d=>{d.visible=puffing; if(!puffing)return;

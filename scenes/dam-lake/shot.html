@@ -56,21 +56,23 @@ const rockT=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#6e6257';g.fillRect(0,0,w,h
     g.beginPath();g.moveTo(x,(i*61)%h);g.lineTo(x+14-(i%5)*7,(i*61)%h+44+(i%4)*18);g.stroke();}
   for(let i=0;i<2600;i++){g.fillStyle=i%2?'rgba(30,25,20,0.4)':'rgba(170,152,128,0.35)';
     g.fillRect((i*61)%w,(i*113)%h,3,3);}});
-rockT.repeat.set(3,3);
+rockT.repeat.set(2,1.6);
 const concreteT=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#9aa1a6';g.fillRect(0,0,w,h);
   for(let i=0;i<3800;i++){const v=134+((i*29)%42);g.fillStyle=`rgb(${v},${v+4},${v+8})`;
     g.fillRect((i*59)%w,(i*107)%h,3,3);}
-  for(let i=0;i<16;i++){g.fillStyle='rgba(92,100,106,0.28)';
+  for(let i=0;i<16;i++){g.fillStyle='rgba(92,100,106,0.10)';
     g.beginPath();g.ellipse((i*97)%w,(i*61)%h,34+(i%4)*16,10+(i%3)*6,i*0.3,0,7);g.fill();}
-  g.fillStyle='rgba(70,77,83,0.6)';for(let x=0;x<w;x+=86)g.fillRect(x,0,3,h);g.fillRect(0,h-12,w,5);});
+  g.fillStyle='rgba(70,77,83,0.35)';for(let y=42;y<h;y+=52)g.fillRect(0,y,w,2);
+  g.fillStyle='rgba(120,128,134,0.20)';for(let i=0;i<26;i++)g.fillRect((i*83)%w,(i*47)%h,44,3);});
 concreteT.repeat.set(1,1); concreteT.anisotropy=4;
-const waterT=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#1d6f9e';g.fillRect(0,0,w,h);
-  for(let i=0;i<90;i++){const y=(i*37)%h;g.strokeStyle=i%3?'rgba(140,205,235,0.5)':'rgba(220,245,255,0.65)';
+const waterT=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#14567f';g.fillRect(0,0,w,h);
+  for(let i=0;i<46;i++){const y=(i*37)%h;g.strokeStyle=i%3?'rgba(120,190,225,0.28)':'rgba(210,240,255,0.38)';
     g.lineWidth=2+(i%3);g.beginPath();
     for(let x=0;x<=w;x+=32)g.lineTo(x,y+Math.sin(x*0.05+i)*4);g.stroke();}
   for(let i=0;i<40;i++){g.fillStyle='rgba(16,74,110,0.35)';
     g.beginPath();g.ellipse((i*113)%w,(i*67)%h,40+(i%4)*18,8+(i%3)*5,0,0,7);g.fill();}});
-waterT.repeat.set(4,2);
+waterT.repeat.set(2.2,1.4);
+const riverT=waterT.clone(); riverT.needsUpdate=true; riverT.repeat.set(0.8,3.2);
 const std=(c,r=0.6,m=0.1,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
 const M={
  concrete:std(0xb7bec3,0.92,0,{map:concreteT,bumpMap:concreteT,bumpScale:0.15}),
@@ -78,7 +80,7 @@ const M={
  rock:std(0xffffff,0.97,0,{map:rockT,bumpMap:rockT,bumpScale:0.5,flatShading:true}),
  rockD:std(0xb8ab9c,0.97,0,{map:rockT,flatShading:true}),
  grass:std(0x4d6b3c,0.97,0,{flatShading:true}), grassD:std(0x3c5730,0.97,0,{flatShading:true}),
- water:std(0xffffff,0.35,0.05,{map:waterT}), waterD:std(0x175d85,0.42,0.05),
+ water:std(0xd9eef8,0.32,0.05,{map:waterT}), river:std(0xcfe9f5,0.38,0.05,{map:riverT}), waterD:std(0x114a6e,0.42,0.05), asphalt:std(0x3c4248,0.95,0),
  foam:std(0xe8f4f8,0.7,0), snow:std(0xffffff,0.95,0),
  red:std(0xe8322a,0.4,0.1,{emissive:0xa3120c,emissiveIntensity:0.55}),
  green:std(0x2ee66b,0.4,0.1,{emissive:0x12b84a,emissiveIntensity:0.8}),
@@ -128,15 +130,29 @@ const clouds=[];
 for(let i=0;i<5;i++){const g=new THREE.Group();g.position.set(-12+i*6,6.4+(i%3)*0.8,-11);
   sph(1.1,M.cloud,0,0,0,g).scale.y=0.55;sph(0.8,M.cloud,0.9,-0.08,0,g).scale.y=0.55;
   sph(0.7,M.cloud,-0.9,-0.1,0,g).scale.y=0.5;scene.add(g);clouds.push(g);}
-// distant mountains behind lake
-for(const [x,z,s] of [[-9,-15,7],[-3,-17,9],[4,-16,8],[10,-14,6.5]]){
-  const m=new THREE.Mesh(new THREE.ConeGeometry(s*0.72,s,7),M.rockD);
-  m.position.set(x,s/2-2.6,z);m.castShadow=true;scene.add(m);
-  const cap=new THREE.Mesh(new THREE.ConeGeometry(s*0.15,s*0.22,7),M.snow);
-  cap.position.set(x,s-2.6-s*0.11,z);scene.add(cap);}
+// distant irregular ridges behind lake (displaced geometry, no pyramids)
+function ridge(x,z,w,h,mat,seed){
+  const geo=new THREE.ConeGeometry(w,h,26,6);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const px=pos.getX(i),py=pos.getY(i),pz=pos.getZ(i);
+    const n=Math.sin(px*2.1+seed)*0.16+Math.sin(pz*3.3+py*1.7+seed*2)*0.13+Math.sin((px+pz)*5.1+seed)*0.06;
+    const k=1+n*(0.4+0.6*Math.abs(py)/(h/2));
+    pos.setX(i,px*k); pos.setZ(i,pz*(0.72+n*0.5));
+    if(py>h*0.32) pos.setY(i,h*0.32+(py-h*0.32)*0.45+Math.sin(px*4.2+seed)*0.10);
+    else pos.setY(i,py+Math.sin(px*4.2+seed)*0.14);
+  }
+  geo.computeVertexNormals();
+  const m=new THREE.Mesh(geo,mat); m.scale.x=1.35; m.position.set(x,h/2-2.9,z);
+  m.castShadow=true; m.receiveShadow=true; scene.add(m); return m;
+}
+ridge(-10,-16,6.5,8.5,M.rockD,1.7); ridge(-3.5,-18,7.5,10.5,M.rock,4.2);
+ridge(4,-17,7,9.5,M.rockD,2.9); ridge(10.5,-15,5.8,7.5,M.rock,6.1);
+ridge(-7,-13.5,4.2,5.6,M.grassD,8.3); ridge(7.5,-13,4.6,6.0,M.grassD,3.4);
 // lake (opaque) behind dam
-const lake=box(17,0.35,9,M.water,0,2.05,-6.2); lake.receiveShadow=true;
-box(17,4.6,0.4,M.waterD,0,-0.2,-1.95); // lake face slab against dam curve centre
+const lake=box(19,0.35,10.5,M.water,0,2.18,-6.8); lake.receiveShadow=true;
+box(19,0.5,0.7,M.foam,0,2.22,-11.7); // far shoreline foam line
+box(8.6,4.9,0.35,M.waterD,0,-0.15,-2.02); // lake face against dam curve centre
 // canyon walls L/R (abutments)
 function canyonWall(side){
   const g=new THREE.Group(); scene.add(g);
@@ -144,11 +160,16 @@ function canyonWall(side){
   main.rotation.z=-side*0.10; main.rotation.y=side*0.16;
   const shoulder=box(3.2,6.0,5.2,M.rockD,side*5.7,-1.2,0.9,g,0.25);
   shoulder.rotation.z=-side*0.16;
-  const top=new THREE.Mesh(new THREE.ConeGeometry(2.6,3.4,7),M.grassD);
-  top.position.set(side*6.5,6.4,-2.0);top.castShadow=true;g.add(top);
-  for(let i=0;i<9;i++){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(0.32+(i%4)*0.14),M.rockD);
-    r.position.set(side*(3.6+(i%3)*0.7),-3.3+((i*7)%5)*0.28,2.6-(i%4)*0.9);
-    r.rotation.set(i,i*1.7,i*0.6);r.castShadow=true;g.add(r);}
+  // irregular grounded rock clusters welded to the wall (nothing floats)
+  for(let i=0;i<14;i++){
+    const rr=0.42+(i%4)*0.16;
+    const r=new THREE.Mesh(new THREE.DodecahedronGeometry(rr,0),i%2?M.rock:M.rockD);
+    r.position.set(side*(4.55+(i%3)*0.5),-3.55+rr*0.55+Math.floor(i/3)*1.35,-2.4+(i%5)*1.05);
+    r.scale.set(1,1.25,1); r.rotation.set(i*0.7,i*1.3,i*0.4);
+    r.castShadow=true; r.receiveShadow=true; g.add(r);}
+  const capRock=new THREE.Mesh(new THREE.DodecahedronGeometry(2.3,0),M.grassD);
+  capRock.position.set(side*6.4,5.6,-2.2); capRock.scale.set(1.15,0.62,1.3);
+  capRock.rotation.set(0.3,side*0.5,0.15); capRock.castShadow=true; g.add(capRock);
   for(let i=0;i<6;i++){const tr=cyl(0.07,0.1,0.7,M.wood,side*(4.6+(i%3)*0.9),4.9+(i%2)*0.5,-2.6+i*0.85,g,8);
     const cone=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.15,8),M.grass);
     cone.position.set(tr.position.x,tr.position.y+0.85,tr.position.z);cone.castShadow=true;g.add(cone);}
@@ -158,58 +179,112 @@ canyonWall(-1); canyonWall(1);
 // arch dam: segments along arc, centre toward lake (-z)
 const damGrp=new THREE.Group(); scene.add(damGrp);
 const arcZ=x=>-1.55+0.135*x*x;
-for(let i=0;i<17;i++){
-  const x=-3.55+i*(7.1/16), z=arcZ(x);
-  const seg=box(0.52,5.9,0.62,M.concrete,x,-0.55,z,damGrp,0.05);
-  seg.rotation.y=Math.atan(0.27*x);
-  const crest=box(0.56,0.22,0.95,M.concreteD,x,2.5,z,damGrp,0.04); crest.rotation.y=seg.rotation.y;
-  const rail=box(0.56,0.09,0.09,M.steel,x,2.86,z+0.4,damGrp); rail.rotation.y=seg.rotation.y;
-  if(i%2===0){const post=cyl(0.035,0.035,0.34,M.steel,x,2.72,z+0.4,damGrp,8);}
+{
+  // ONE smooth arch surface (no segment stripes / corrugated look)
+  const N=56, posA=[], uvA=[], idxA=[];
+  const pt=(x,y,dz)=>[x,y,arcZ(x)+dz];
+  function quad(a,b,c,d,u0,u1,v0,v1){
+    const base=posA.length/3;
+    posA.push(...a,...b,...c,...d);
+    uvA.push(u0,v0,u1,v0,u1,v1,u0,v1);
+    idxA.push(base,base+1,base+2,base,base+2,base+3);
+  }
+  for(let i=0;i<N;i++){
+    const x0=-3.88+7.76*i/N, x1=-3.88+7.76*(i+1)/N, u0=i/N*3, u1=(i+1)/N*3;
+    quad(pt(x0,-3.5,0.40),pt(x1,-3.5,0.40),pt(x1,2.42,0.40),pt(x0,2.42,0.40),u0,u1,0,1); // downstream face
+    quad(pt(x1,-3.5,-0.40),pt(x0,-3.5,-0.40),pt(x0,2.42,-0.40),pt(x1,2.42,-0.40),u0,u1,0,1); // lake face
+    quad(pt(x0,2.42,0.58),pt(x1,2.42,0.58),pt(x1,2.42,-0.58),pt(x0,2.42,-0.58),u0,u1,0,0.2); // crest slab top
+    quad(pt(x0,2.20,0.58),pt(x1,2.20,0.58),pt(x1,2.42,0.58),pt(x0,2.42,0.58),u0,u1,0,0.1); // crest lip
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(posA,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2));
+  geo.setIndex(idxA); geo.computeVertexNormals();
+  const wall=new THREE.Mesh(geo,M.concrete);
+  wall.castShadow=true; wall.receiveShadow=true; damGrp.add(wall);
+  // crest road ribbon + dashes + railings following the arc
+  const roadPts=[], railL=[], railR=[];
+  for(let i=0;i<=40;i++){const x=-3.85+7.7*i/40;
+    roadPts.push(V3(x,2.47,arcZ(x))); railL.push(V3(x,3.04,arcZ(x)-0.52)); railR.push(V3(x,3.04,arcZ(x)+0.52));}
+  for(const [pts,r,mat] of [[railL,0.035,M.steel],[railR,0.035,M.steel]]){
+    const tube=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),64,r,8),mat);
+    tube.castShadow=true; damGrp.add(tube);}
+  for(let i=0;i<=16;i++){const x=-3.8+7.6*i/16, ry=Math.atan(0.27*x);
+    const road=box(0.50,0.06,0.94,M.asphalt,x,2.455,arcZ(x),damGrp); road.rotation.y=ry;
+    if(i%2===0){const dash=box(0.24,0.02,0.09,M.white,x,2.495,arcZ(x),damGrp); dash.rotation.y=ry;}
+    for(const dz of[-0.52,0.52]) cyl(0.026,0.026,0.56,M.steel,x,2.76,arcZ(x)+dz,damGrp,8);
+  }
 }
-// spillway slots + water jets downstream (opaque)
-for(const x of [-1.2,0,1.2]){
-  box(0.5,0.62,0.15,M.dark,x,1.6,arcZ(x)+0.36,damGrp,0.04);
-
+// gated spillway on crest centre: piers + steel gates (no black window squares)
+for(const x of[-0.95,0,0.95]){
+  const z=arcZ(x), ry=Math.atan(0.27*x);
+  const gate=box(0.78,0.72,0.10,M.steel,x,2.18,z+0.43,damGrp,0.03); gate.rotation.y=ry;
+  for(let b=0;b<3;b++){const bar=box(0.78,0.07,0.05,M.dark,x,1.95+b*0.24,z+0.50,damGrp); bar.rotation.y=ry;}
 }
+for(const x of[-1.48,-0.48,0.48,1.48]){
+  const pier=box(0.20,1.05,0.55,M.concreteD,x,2.35,arcZ(x)+0.28,damGrp,0.03);
+  pier.rotation.y=Math.atan(0.27*x);
+}
+// downstream toe / apron where props stand
+box(7.8,0.35,2.7,M.concrete,0,-3.62,1.15,damGrp,0.06);
 // downstream river + banks
-box(6.4,0.3,10,M.water,0,-3.55,3.6);
-
-box(5,0.5,11,M.grass,-7.6,-3.9,3.4); box(5,0.5,11,M.grass,7.6,-3.9,3.4);
+box(3.1,0.28,11,M.river,0,-3.72,4.6);              // narrow river, distinct from lake
+const pool=cyl(2.05,2.25,0.30,M.river,0,-3.70,2.35,scene,36); pool.scale.z=0.72;
+for(let i=0;i<7;i++){const f=box(0.55+(i%3)*0.22,0.05,0.13,M.foam,-1.1+(i%4)*0.7,-3.52,1.9+Math.floor(i/4)*0.75);
+  f.rotation.y=(i%3-1)*0.35;}
+box(5.4,0.55,11,M.grass,-6.9,-3.95,3.6); box(5.4,0.55,11,M.grass,6.9,-3.95,3.6);
+for(const sx of[-1,1]) for(let i=0;i<8;i++){
+  const rr=0.30+(i%3)*0.13;
+  const r=new THREE.Mesh(new THREE.DodecahedronGeometry(rr,0),M.rockD);
+  r.position.set(sx*(2.45+(i%2)*0.4),-3.95+rr*0.45,1.2+i*1.05); r.scale.setScalar(0.8);
+  r.rotation.set(i,i*1.4,0); r.castShadow=true; r.receiveShadow=true; scene.add(r);}
 // flat wall prop (simple start) + gravity wedge, slide in/out
 const flatGrp=new THREE.Group(); scene.add(flatGrp);
-box(4.6,4.4,0.4,M.concreteD,0,0.1,0,flatGrp,0.05);
-for(let i=0;i<5;i++)box(4.6,0.1,0.06,M.dark,0,-1.7+i*0.95,0.24,flatGrp);
-flatGrp.position.set(0,-0.2,1.7);
+box(4.6,4.4,0.42,M.concreteD,0,-1.25,0,flatGrp,0.05);   // base sits on apron y=-3.45
+for(let i=0;i<5;i++)box(4.6,0.07,0.05,M.dark,0,-3.05+i*0.95,0.24,flatGrp);
+box(4.9,0.28,0.9,M.concrete,0,-3.55,0.1,flatGrp,0.04);  // footing
+flatGrp.position.set(0,0,1.55);
 const gravGrp=new THREE.Group(); scene.add(gravGrp);
 { for(let i=0;i<5;i++){const wdt=4.8-i*0.55, dep=2.3-i*0.42;
-    box(wdt,1.05,dep,M.concrete,0,-2.15+i*1.02,0.55-i*0.2,gravGrp,0.06);}
-  arrow(V3(0,3.6,0.8),V3(0,2.5,0.8),0.12,M.yellow,gravGrp);
-  arrow(V3(-1.5,3.6,0.8),V3(-1.5,2.5,0.8),0.12,M.yellow,gravGrp);
-  arrow(V3(1.5,3.6,0.8),V3(1.5,2.5,0.8),0.12,M.yellow,gravGrp); }
-gravGrp.position.set(0,-0.2,1.6);
+    box(wdt,1.05,dep,M.concrete,0,-2.92+i*1.02,0.35-i*0.2,gravGrp,0.06);} // base on apron
+  arrow(V3(0,2.85,0.5),V3(0,1.95,0.5),0.085,M.yellow,gravGrp);
+  arrow(V3(-1.5,2.85,0.5),V3(-1.5,1.95,0.5),0.085,M.yellow,gravGrp);
+  arrow(V3(1.5,2.85,0.5),V3(1.5,1.95,0.5),0.085,M.yellow,gravGrp); }
+gravGrp.position.set(0,0,1.45);
 // pressure arrows column (grow with depth)
 const pressGrp=new THREE.Group(); scene.add(pressGrp);
 const pressArrows=[];
 for(let i=0;i<5;i++){
-  const y=1.7-i*1.05, len=0.55+i*0.42;
-  const a=arrow(V3(-2.5,y,2.35),V3(-2.5+len,y,2.35),0.085+i*0.022,i<2?M.orange:M.red,pressGrp);
+  const y=1.7-i*1.05, len=0.42+i*0.30;
+  const a=arrow(V3(-2.45,y,2.15),V3(-2.45+len,y,2.15),0.055+i*0.014,i<2?M.orange:M.red,pressGrp);
   pressArrows.push(a);
 }
 // sideways force arrows along arc into walls
 const sideGrp=new THREE.Group(); scene.add(sideGrp);
-arrow(V3(-0.7,0.9,arcZ(-0.7)+0.75),V3(-3.05,0.9,arcZ(-3.05)+0.85),0.15,M.green,sideGrp);
-arrow(V3(0.7,0.9,arcZ(0.7)+0.75),V3(3.05,0.9,arcZ(3.05)+0.85),0.15,M.green,sideGrp);
-arrow(V3(-0.7,-1.1,arcZ(-0.7)+0.75),V3(-3.05,-1.1,arcZ(-3.05)+0.85),0.15,M.green,sideGrp);
-arrow(V3(0.7,-1.1,arcZ(0.7)+0.75),V3(3.05,-1.1,arcZ(3.05)+0.85),0.15,M.green,sideGrp);
+for(const yy of[0.9,-1.1]) for(const sd of[-1,1]){
+  // chevron chain along the arc, centre -> abutment, one clear direction per side
+  for(let k=0;k<3;k++){
+    const x0=sd*(0.45+k*0.95), x1=sd*(1.05+k*0.95);
+    arrow(V3(x0,yy,arcZ(x0)+0.72),V3(x1,yy,arcZ(x1)+0.78),0.075,M.green,sideGrp);
+  }
+  const glow=sph(0.20,M.green,sd*3.55,yy,arcZ(3.55)+0.55,sideGrp); glow.scale.z=0.5;
+}
 // analogy prop: table, two books, curved ruler
 const analogyGrp=new THREE.Group(); scene.add(analogyGrp);
-box(4.6,0.22,2.0,M.wood,0,-1.55,0,analogyGrp,0.05);
-for(const sx of [-2,-2,2,2])box(0.18,1.1,0.18,M.wood,sx,-2.2,sx<0?-0.7:0.7,analogyGrp);
+// stone overlook slab on the downstream bank — table stands on it, not over the river
+box(7.5,0.42,5.6,M.grassD,0,-3.05,1.5,analogyGrp,0.10);
+box(5.2,0.16,2.7,M.concreteD,0,-2.80,0.15,analogyGrp,0.05);
+box(4.6,0.20,2.0,M.wood,0,-1.62,0,analogyGrp,0.05);
+for(const sx of [-2,2]) for(const sz of[-0.7,0.7])
+  box(0.18,1.05,0.18,M.wood,sx,-2.24,sz,analogyGrp);
 function book(x,mat,ry){
-  const g=new THREE.Group();g.position.set(x,-0.55,0);g.rotation.y=ry;analogyGrp.add(g);
-  box(1.0,1.55,0.62,mat,0,0,0,g,0.05);
-  box(0.86,1.4,0.1,M.pages,0,0,0.3,g,0.03);
-  box(1.02,0.2,0.64,M.yellow,0,0.45,0,g,0.03);
+  const g=new THREE.Group();g.position.set(x,-0.72,0);g.rotation.y=ry;analogyGrp.add(g);
+  box(0.98,1.58,0.60,mat,0,0,0,g,0.05);                    // cover
+  box(0.88,1.44,0.52,M.pages,0.05,0,0.02,g,0.03);          // page block
+  box(0.10,1.58,0.62,mat,-0.47,0,0,g,0.04);                // spine
+  for(let i=0;i<5;i++)box(0.02,1.30,0.44,M.dark,0.50,0,-0.16+i*0.08,g); // page edge lines (side)
+  box(0.70,0.30,0.03,M.yellow,0.02,0.42,0.31,g,0.02);      // cover label band (no text)
+  box(0.70,0.08,0.03,M.white,0.02,-0.52,0.31,g,0.02);
   return g;
 }
 book(-1.55,M.bookA,0.12); book(1.55,M.bookB,-0.12);
@@ -220,26 +295,26 @@ book(-1.55,M.bookA,0.12); book(1.55,M.bookB,-0.12);
   rulerMesh.scale.z=0.45; rulerMesh.castShadow=true; analogyGrp.add(rulerMesh);
   for(let i=1;i<8;i++){const u=i/8,x=-1.15+u*2.3;
     box(0.05,0.16,0.1,M.dark,x,-0.15+Math.sin(u*Math.PI)*0.85+0.1,0.3,analogyGrp);}
-  arrow(V3(0,1.75,0.25),V3(0,0.95,0.25),0.1,M.red,analogyGrp);
-  arrow(V3(-0.8,-0.15,0.25),V3(-1.45,-0.15,0.25),0.09,M.green,analogyGrp);
-  arrow(V3(0.8,-0.15,0.25),V3(1.45,-0.15,0.25),0.09,M.green,analogyGrp); }
-analogyGrp.position.set(0,-0.7,4.6);
+  arrow(V3(0,1.55,0.25),V3(0,0.88,0.25),0.07,M.red,analogyGrp);
+  arrow(V3(-0.8,-0.15,0.25),V3(-1.42,-0.15,0.25),0.06,M.green,analogyGrp);
+  arrow(V3(0.8,-0.15,0.25),V3(1.42,-0.15,0.25),0.06,M.green,analogyGrp); }
+analogyGrp.position.set(0,-0.35,4.9);
 // crack lines on flat wall deepest beat
 const crackGrp=new THREE.Group(); scene.add(crackGrp);
-for(let i=0;i<4;i++){const c=box(0.07,1.1,0.05,M.dark,-1.2+i*0.8,-1.6,2.0,crackGrp);
+for(let i=0;i<4;i++){const c=box(0.07,1.1,0.05,M.dark,-1.2+i*0.8,-2.7,1.82,crackGrp);
   c.rotation.z=(i%2?0.5:-0.45);}
 
 const POSE={
- HOOK:{p:V3(6.4,5.2,17.5),l:V3(0,0.1,-1.2),f:44},
+ HOOK:{p:V3(7.6,8.8,19.5),l:V3(0,-0.2,-2.4),f:44},
  FLAT:{p:V3(-4.6,2.6,15.5),l:V3(0,0,0.6),f:42},
  SURFACE:{p:V3(-6.2,5.4,14.5),l:V3(-1.0,1.2,-0.6),f:42},
  DEEP:{p:V3(-5.6,0.4,15),l:V3(-0.6,-1.0,0),f:42},
  GRAVITY:{p:V3(6.8,2.6,15.5),l:V3(0,-0.2,0.6),f:42},
  CURVE:{p:V3(0,11.5,13.5),l:V3(0,0.2,-1.4),f:44},
  SIDE:{p:V3(0,3.4,18),l:V3(0,0,-0.8),f:44},
- ANALOGY:{p:V3(0,1.4,15.5),l:V3(0,-0.9,3.2),f:42},
+ ANALOGY:{p:V3(0,1.2,15.5),l:V3(0,-1.1,3.4),f:42},
  HERO:{p:V3(-6.4,4.2,16.5),l:V3(0,0,-0.9),f:44},
- PAYOFF:{p:V3(6.4,5.2,17.5),l:V3(0,0.1,-1.2),f:44},
+ PAYOFF:{p:V3(7.6,8.8,19.5),l:V3(0,-0.2,-2.4),f:44},
 };
 const CUES=[
  {name:'hook',t:LS(0),pose:'HOOK'},{name:'flat',t:T.flat,pose:'FLAT'},
@@ -259,7 +334,12 @@ function camAt(t){
   p.y+=Math.sin(clamp01(u)*Math.PI)*0.10;
   let f=lerp(prev.f,cur.f,clamp01(e))+Math.sin(u*Math.PI)*2.2;
   const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
-  p.z-=hold*0.16;p.x+=Math.sin((t-t0)*0.8)*hold*0.09;p.y+=Math.sin((t-t0)*0.6+0.8)*hold*0.04;
+  if(CUES[i].name==='payoff'){ // CTA pull-back: rise + widen, then settle for loop
+    const pb=sstep(0,0.75,hold)*(1-sstep(0.9,1,hold)*0.55);
+    p.z+=pb*2.6; p.y+=pb*1.5; p.x+=Math.sin(hold*Math.PI)*0.7;
+  } else {
+    p.z-=hold*0.16;p.x+=Math.sin((t-t0)*0.8)*hold*0.09;p.y+=Math.sin((t-t0)*0.6+0.8)*hold*0.04;
+  }
   const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
   return{p,l,f,pulse,target:cur.l,roll:Math.sin(t*0.5)*0.003};
 }
@@ -283,15 +363,16 @@ function update(t){
   window.__pulse=c.pulse;
   // flat wall: in for flat..thick, out at gravity
   const flatIn=sstep(T.flat-0.4,T.flat+0.3,t)*(1-sstep(T.gravity-0.5,T.gravity+0.2,t));
-  flatGrp.visible=flatIn>0.02; flatGrp.position.y=-0.2-(1-flatIn)*5.2;
+  flatGrp.visible=flatIn>0.02; flatGrp.position.y=-(1-flatIn)*5.6;
   crackGrp.visible=t>T.deepest&&t<T.gravity-0.3;
   // gravity wedge in, out at curve
   const gravIn=sstep(T.gravity-0.4,T.gravity+0.3,t)*(1-sstep(T.curve-0.5,T.curve+0.2,t));
-  gravGrp.visible=gravIn>0.02; gravGrp.position.y=-0.2-(1-gravIn)*5.4;
+  gravGrp.visible=gravIn>0.02; gravGrp.position.y=-(1-gravIn)*5.8;
   // pressure arrows surface..hero
   const press=sstep(T.surface-0.4,T.surface+0.3,t)*(1-sstep(T.gravity-0.4,T.gravity+0.2,t));
   const press2=sstep(T.ten-1.2,T.ten-0.4,t)*(1-sstep(LE(12)+0.4,LE(12)+1.0,t));
   pressGrp.visible=Math.max(press,press2)>0.02;
+  pressGrp.position.z=-2.15*sstep(0.15,0.85,press2);
   pressArrows.forEach((a,i)=>{const on=sstep(T.surface+i*0.55,T.surface+i*0.55+0.4,t);
     a.scale.setScalar(Math.max(0.01,on)*(1+0.06*Math.sin(t*5+i)));});
   // sideways arrows squeezes..narrow + payoff
@@ -300,8 +381,10 @@ function update(t){
   sideGrp.visible=side>0.02; sideGrp.scale.setScalar(0.7+0.3*side);
   // analogy prop in/out
   const ana=sstep(T.ruler-0.5,T.ruler+0.2,t)*(1-sstep(T.narrow-0.5,T.narrow+0.2,t));
-  analogyGrp.visible=ana>0.02; analogyGrp.position.y=-0.7-(1-ana)*4.6;
+  analogyGrp.visible=ana>0.02; analogyGrp.position.y=-0.35-(1-ana)*4.8;
   clouds.forEach((m,i)=>{let x=-14+i*6+((t*0.3)%30);if(x>16)x-=30;m.position.x=x;});
+  riverT.offset.y=-(t*0.055)%1; waterT.offset.x=(t*0.006)%1;
+  if(sideGrp.visible) sideGrp.scale.setScalar((0.7+0.3*side)*(1+0.045*Math.sin(t*4.2)));
 }
 function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
   let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;

@@ -449,53 +449,82 @@ gaugeG.position.set(1.18,1.78,0.9);
 switchG.position.set(0.45,2.5,0.78);
 valveG.position.set(-0.8,2.62,0.35);
 
-// ---------- camera ----------
-const POSE={
- HOOK:{p:V3(0.9,2.25,14.3),l:V3(0,2.08,0),f:44},
- PISTON:{p:V3(0.65,2.55,13.5),l:V3(-0.2,2.43,0),f:44},
- GAUGE:{p:V3(1.65,2.15,13.2),l:V3(0.35,2.03,0.3),f:44},
- EMPTY:{p:V3(1.1,2.15,14.2),l:V3(0,2.03,0),f:44},
- TANK:{p:V3(1.25,2.40,14.4),l:V3(0.25,2.18,0),f:44},
- FIGHT:{p:V3(0.65,2.70,13.4),l:V3(-0.2,2.78,0),f:44},
- MOTOR:{p:V3(1.65,2.80,13.8),l:V3(0.25,2.78,0),f:44},
- HEAT:{p:V3(1.15,3.20,13.2),l:V3(-0.1,3.38,0),f:44},
- VALVE:{p:V3(1.55,2.60,13.2),l:V3(0,2.78,0.2),f:44},
- SWITCH:{p:V3(1.6,2.50,14.0),l:V3(0.3,2.58,0.3),f:44},
- PAYOFF:{p:V3(0.9,2.25,14.3),l:V3(0,2.08,0),f:44},
-};
-const CUES=[
- {t:0,pose:'HOOK',name:'hook'},
- {t:T.handle-0.5,pose:'PISTON',name:'piston'},
- {t:WT(2,3)-0.5,pose:'GAUGE',name:'gauge'},
- {t:T.stop-0.5,pose:'EMPTY',name:'empty'},
- {t:T.tank-0.55,pose:'TANK',name:'tank'},
- {t:T.fights-0.5,pose:'FIGHT',name:'fight'},
- {t:T.motor-0.55,pose:'MOTOR',name:'motor'},
- {t:T.heat-0.55,pose:'HEAT',name:'heat'},
- {t:T.fins-0.5,pose:'HEAT',name:'fins'},
- {t:T.valve-0.55,pose:'VALVE',name:'valve'},
- {t:T.switch-0.55,pose:'SWITCH',name:'switch'},
- {t:T.use-0.5,pose:'SWITCH',name:'use'},
- {t:LS(13)-0.55,pose:'PAYOFF',name:'payoff'},
+// ---------- camera (V4: never sits still, VO-synced tez/slow) ----------
+// Har key ek named word par ARRIVE karta hai (measured words.json timing).
+// Transition (0.65-0.8s, smootherstep) = TEZ reframing us part par.
+// Us ke baad beat ke doran SLOW drift: push-in + orbit + halka pan.
+// Camera kabhi sust khara nahi hota; speed ka farq wazeh hai.
+const KEYS=[
+ // t=arrive, tx/ty=look target, d=distance, az=orbit deg, dy=camera height above target
+ {t:0,            name:'hook',   tx:0.15, ty:2.95, d:14.9, az:-13, dy:0.95, f:44, driftAz:1.15},
+ {t:T.bad,        name:'bad',    tx:0.02, ty:3.00, d:13.9, az:-5,  dy:0.70, f:42.5, driftAz:1.0, tr:0.72},
+ {t:T.handle,     name:'piston', tx:0.10, ty:3.05, d:13.5, az:7,   dy:1.00, f:44, driftAz:1.05, tr:0.68},
+ {t:WT(1,11),     name:'tyre',   tx:0.45, ty:2.85, d:13.3, az:13,  dy:0.60, f:44, driftAz:-1.15, tr:0.7},
+ {t:T.hundred,    name:'gauge',  tx:0.38, ty:2.90, d:13.35,az:4,   dy:0.75, f:43.5, driftAz:-0.9, tr:0.75},
+ {t:T.nothing,    name:'empty',  tx:0.15, ty:2.95, d:14.3, az:-7,  dy:0.95, f:44, driftAz:1.0, tr:0.8},
+ {t:T.tank,       name:'tank',   tx:0.10, ty:3.28, d:14.1, az:-12, dy:1.05, f:44, driftAz:1.1, tr:0.72},
+ {t:T.fights,     name:'fight',  tx:0.06, ty:3.32, d:13.75, az:-2,  dy:1.20, f:44, driftAz:1.05, tr:0.68},
+ {t:T.motor,      name:'motor',  tx:0.35, ty:3.15, d:13.7, az:9,   dy:0.85, f:44, driftAz:1.0, tr:0.72},
+ {t:T.crank,      name:'crank',  tx:0.18, ty:3.10, d:13.4, az:14,  dy:0.95, f:44, driftAz:-1.1, tr:0.62},
+ {t:WT(7,4),      name:'crankpiston',tx:0.10,ty:3.12,d:13.45,az:6,  dy:1.05, f:44, driftAz:-1.05, tr:0.7},
+ {t:T.again,      name:'again',  tx:0.26, ty:3.10, d:13.55, az:0,   dy:0.90, f:43.5, driftAz:-1.0, tr:0.65},
+ {t:T.heat,       name:'heat',   tx:0.00, ty:3.38, d:13.65, az:-9,  dy:1.25, f:44, driftAz:-1.0, tr:0.72},
+ {t:T.leak,       name:'leak',   tx:-0.02,ty:3.35, d:13.3, az:-14, dy:1.10, f:43.5, driftAz:1.15, tr:0.62},
+ {t:T.fins,       name:'fins',   tx:0.20, ty:3.30, d:13.5, az:-3,  dy:1.00, f:44, driftAz:1.1, tr:0.68},
+ {t:T.fan,        name:'fan',    tx:0.55, ty:3.20, d:13.2, az:7,   dy:0.80, f:44, driftAz:1.0, tr:0.65},
+ {t:T.valve,      name:'valve',  tx:0.16, ty:3.15, d:13.45, az:12,  dy:1.05, f:44, driftAz:-1.05, tr:0.72},
+ {t:T.back,       name:'back',   tx:0.24, ty:3.12, d:13.6, az:6,   dy:0.90, f:43.5, driftAz:-0.95, tr:0.65},
+ {t:T.switch,     name:'switch', tx:0.40, ty:3.10, d:13.4, az:1,   dy:0.85, f:44, driftAz:-1.0, tr:0.7},
+ {t:T.full,       name:'full',   tx:0.35, ty:3.05, d:12.9, az:-5,  dy:0.75, f:43.5, driftAz:-0.9, tr:0.68},
+ {t:WT(12,1),     name:'use',    tx:0.45, ty:2.95, d:13.9, az:-11, dy:0.65, f:44, driftAz:1.05, tr:0.7},
+ {t:T.starts,     name:'starts', tx:0.30, ty:3.05, d:13.3, az:-4,  dy:0.85, f:44, driftAz:1.0, tr:0.65},
+ {t:WT(13,1),     name:'same',   tx:0.10, ty:3.10, d:13.7, az:4,   dy:0.95, f:44, driftAz:1.0, tr:0.72},
+ {t:T.runs,       name:'payoff', tx:0.15, ty:3.00, d:14.7, az:11,  dy:0.90, f:44, driftAz:-1.5, tr:0.85, driftD:0.10},
 ];
+const CUES=KEYS.map(k=>({t:k.t,name:k.name,pose:k.name}));
 window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
 const easeOutBack=u=>{const c=1.15;const back=1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);
   const cubic=1-Math.pow(1-u,3); return cubic*0.72+back*0.28;};
-function camAt(t){
-  let i=-1;for(let j=0;j<CUES.length;j++)if(t>=CUES[j].t)i=j;
-  const cur=i>=0?POSE[CUES[i].pose]:POSE.HOOK;
-  const prev=i>0?POSE[CUES[i-1].pose]:POSE.HOOK;
-  const t0=i>=0?CUES[i].t:0, nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
-  const dur=Math.max(0.35,Math.min(0.65,(nextT-t0)*0.45));
-  const u=clamp01((t-t0)/dur),e=easeOutBack(u);
-  const p=prev.p.clone().lerp(cur.p,e),l=prev.l.clone().lerp(cur.l,e);
-  p.y+=Math.sin(clamp01(u)*Math.PI)*0.10;
-  let f=lerp(prev.f,cur.f,clamp01(e))+Math.sin(u*Math.PI)*2.2;
-  const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
-  p.z-=hold*0.16;p.x+=Math.sin((t-t0)*0.8)*hold*0.09;p.y+=Math.sin((t-t0)*0.6+0.8)*hold*0.04;
-  const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
-  return{p,l,f,pulse,target:cur.l,roll:Math.sin(t*0.5)*0.003};
+const smoother=u=>{u=clamp01(u);return u*u*u*(u*(u*6-15)+10);};
+// slow drift pose of key k, dt seconds after arrival (push-in + orbit + pan)
+function driftPose(k,dt){
+  const dd=(k.driftD!==undefined?k.driftD:-0.14)*dt;
+  return {tx:k.tx+Math.sign(k.driftAz)*0.022*dt, ty:k.ty+0.016*dt,
+    d:Math.max(12.45,k.d+dd), az:k.az+k.driftAz*dt,
+    dy:k.dy-0.035*dt, f:k.f};
 }
+function poseToCam(q){
+  const azr=q.az*Math.PI/180;
+  return {p:V3(q.tx+q.d*Math.sin(azr), q.ty+q.dy, q.d*Math.cos(azr)),
+          l:V3(q.tx,q.ty,0), f:q.f};
+}
+function camParamsAt(t){
+  let i=0; for(let j=0;j<KEYS.length;j++) if(t>=KEYS[j].t) i=j;
+  const k=KEYS[i], nxt=KEYS[i+1];
+  if(nxt){
+    const tr=nxt.tr||0.68, tStart=nxt.t-tr;
+    if(t>=tStart){ // TEZ reframing: drifted current pose -> next key, arrive on word
+      const from=driftPose(k,Math.max(0,tStart-k.t));
+      const u=smoother((t-tStart)/tr), q={};
+      for(const key of['tx','ty','d','az','dy','f']) q[key]=lerp(from[key],nxt[key],u);
+      return {q,phase:'fast',to:nxt.name};
+    }
+  }
+  return {q:driftPose(k,Math.max(0,t-k.t)),phase:'slow',to:k.name};
+}
+function camAt(t){
+  const {q,phase,to}=camParamsAt(t);
+  const c=poseToCam(q);
+  // focus pulse peaks just after arrival on the named part
+  let pulse=0; for(const k of KEYS){const dt=t-k.t;
+    if(dt>=-0.1&&dt<1.2) pulse=Math.max(pulse,Math.exp(-Math.max(0,dt)*3.5));}
+  window.__camState={t:+t.toFixed(3),phase,to,tx:+q.tx.toFixed(3),ty:+q.ty.toFixed(3),
+    d:+q.d.toFixed(3),az:+q.az.toFixed(2),dy:+q.dy.toFixed(3),f:+q.f.toFixed(2),
+    px:+c.p.x.toFixed(3),py:+c.p.y.toFixed(3),pz:+c.p.z.toFixed(3)};
+  return {p:c.p,l:c.l,f:c.f,pulse,target:c.l,roll:0};
+}
+window.__camAt=t=>{const r=camParamsAt(t);return{...r.q,phase:r.phase,to:r.to};};
+window.__setCam=t=>{const c=camAt(t);camera.position.copy(c.p);camera.lookAt(c.l);camera.fov=c.f;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);};
 const LABELS=[
  {txt:'PISTON',t0:T.piston,t1:LE(1)+0.6,at:()=>V3(pumpG.position.x,2.35,0.45),dx:-0.05,dy:-0.02},
  {txt:'100 PSI',t0:T.hundred,t1:LE(2)+0.9,at:()=>V3(gaugeG.position.x,gaugeG.position.y,0.95),dx:0,dy:-0.10,huge:true},
@@ -506,6 +535,7 @@ const LABELS=[
  {txt:'PRESSURE SWITCH',t0:T.switch,t1:LE(11)+0.8,at:()=>V3(0.45,2.6,0.9),dx:0.1,dy:-0.10},
 ];
 function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
+window.__project=(x,y,z)=>{const p=project(V3(x,y,z));return[p[0]/W,p[1]/H];};
 
 // pressure 0..1 for gauge/fill
 function pressureAt(t){

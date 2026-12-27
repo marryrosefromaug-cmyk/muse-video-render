@@ -1,0 +1,186 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>Why Do Binder Clip Handles Fold Flat?</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block}#gl{position:absolute;left:-30000px;top:0}
+@font-face{font-family:Anton;src:url(build/anton-latin-400-normal.woff2)}@font-face{font-family:Mont;src:url(build/montserrat-latin-800-normal.woff2)}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Original 18s proof, See Through Works engine inspiration, own teal/amber twist. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:18.0,width:1080,height:1920,voiceOffset:0.3};
+const clamp01=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+let LINES=[],SEQ=[];
+{const r=await fetch('build/words.json');const d=await r.json();LINES=d.lines.map(l=>l.split(/\s+/));let wi=0;
+LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++];SEQ.push({li,k,w,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});}));}
+const WT=(li,k)=>SEQ.find(s=>s.li===li&&s.k===k).t0;
+const T={fold:WT(0,5),not:WT(1,0),squeeze:WT(2,0),rolled:WT(2,4),hinges:WT(2,7),jaws:WT(2,10),open:WT(2,12),
+flip:WT(3,0),lock:WT(3,5),spring:WT(3,13),biting:WT(3,16),park:WT(4,2),bite:WT(4,4),sleeps:WT(4,6)};
+const CUES=[{name:'hook',t:0},{name:'negation',t:T.not},{name:'squeeze',t:T.squeeze},{name:'hinge',t:T.rolled},
+{name:'open',t:T.open},{name:'flip',t:T.flip},{name:'spring',t:T.spring},{name:'payoff',t:T.park}];
+window.__cues=CUES;window.__info={fps:30,duration:CFG.duration,frames:540,width:1080,height:1920,words:51};
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0a1a2e);scene.fog=new THREE.Fog(0x0a1a2e,24,46);
+{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=0.55;}
+const camera=new THREE.PerspectiveCamera(42,CFG.width/CFG.height,0.05,80);
+const out=document.getElementById('out'),octx=out.getContext('2d');
+let W=1080,H=1920;
+function setSize(s){W=Math.round(CFG.width*s);H=Math.round(CFG.height*s);const rs=parseFloat(Q.get('rs')||'0.75');
+renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);out.width=W;out.height=H;}
+setSize(parseFloat(Q.get('scale')||'1'));
+
+scene.add(new THREE.HemisphereLight(0xbfe3ff,0x1a2a3a,0.85));
+const key=new THREE.DirectionalLight(0xfff1dd,2.6);key.position.set(6,9,7);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-8;key.shadow.camera.right=8;key.shadow.camera.top=8;key.shadow.camera.bottom=-8;scene.add(key);
+const rim=new THREE.DirectionalLight(0xffb347,1.5);rim.position.set(-7,4,-6);scene.add(rim);
+const fill=new THREE.PointLight(0x2ee6c8,18,30);fill.position.set(-5,2,6);scene.add(fill);
+
+const std=(c,r=0.6,m=0.1,e={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...e});
+function canvasTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);
+const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
+const deskT=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#14344a';g.fillRect(0,0,w,h);
+for(let i=0;i<2600;i++){g.fillStyle=`rgba(${20+((i*13)%40)},${70+((i*7)%50)},${95+((i*11)%50)},0.25)`;g.fillRect((i*61)%w,(i*107)%h,3,3);}});
+const paperT=canvasTex(512,640,(g,w,h)=>{g.fillStyle='#f7f3e8';g.fillRect(0,0,w,h);
+g.fillStyle='#d94f3d';g.fillRect(56,0,3,h);g.strokeStyle='rgba(90,120,160,0.45)';g.lineWidth=2;
+for(let y=70;y<h;y+=44){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}
+g.fillStyle='rgba(40,50,70,0.75)';for(let r=0;r<9;r++){let x=86;const y=58+r*44;
+while(x<w-90){const len=34+((r*37+x)%70);g.fillRect(x,y,len,7);x+=len+18;}}});
+const M={desk:std(0xffffff,0.9,0,{map:deskT}),paper:std(0xffffff,0.85,0,{map:paperT}),
+paperEdge:std(0xe8e2d2,0.9,0),black:std(0x14181d,0.38,0.75),blackIn:std(0x2a3138,0.45,0.7),
+chrome:std(0xd7dee6,0.22,0.95),steel:std(0x9fb2c4,0.3,0.9),
+red:std(0xe8322a,0.4,0.1,{emissive:0xa3120c,emissiveIntensity:0.9}),
+green:std(0x2ee66b,0.35,0.1,{emissive:0x12b84a,emissiveIntensity:1.0}),
+amber:std(0xffb020,0.35,0.1,{emissive:0x9a5f00,emissiveIntensity:0.9}),
+teal:std(0x18c8b8,0.4,0.1,{emissive:0x077a70,emissiveIntensity:0.8})};
+function mesh(geo,mat,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m;}
+
+const desk=mesh(new THREE.CylinderGeometry(9,9,0.35,48),M.desk,0,-3.55,-1);scene.add(desk);
+const glow=mesh(new THREE.TorusGeometry(4.6,0.045,10,90),M.teal,0,-3.34,0);glow.rotation.x=Math.PI/2;scene.add(glow);
+
+const world=new THREE.Group();scene.add(world);
+// paper stack (grounded on desk, leaning back slightly)
+const paperG=new THREE.Group();paperG.position.set(0,-0.55,0.15);paperG.rotation.x=-0.10;world.add(paperG);
+for(let i=0;i<7;i++){const p=mesh(new RoundedBoxGeometry(4.3,5.4,0.055,2,0.02),i===6?M.paper:M.paperEdge,
+(i-3)*0.018,(i-3)*0.012,-0.20+i*0.055);paperG.add(p);}
+// clip assembly at top of paper
+const clip=new THREE.Group();clip.position.set(0,2.30,0.42);world.add(clip);
+// body: two plates forming triangle, pivot at spine top
+function plate(sign){const g=new THREE.Group();g.position.set(0,0.72,0);
+const p=mesh(new RoundedBoxGeometry(3.5,1.55,0.13,3,0.05),sign>0?M.black.clone():M.black,0,-0.68,sign*0.34);
+p.rotation.x=sign*0.30;g.add(p);
+const inner=mesh(new RoundedBoxGeometry(3.34,1.38,0.05,2,0.02),M.blackIn,0,-0.68,sign*0.27);
+inner.rotation.x=sign*0.30;g.add(inner);
+// rolled jaw edge (hinge cylinder along width)
+const roll=mesh(new THREE.CylinderGeometry(0.21,0.21,3.5,24),M.steel,0,-1.38,sign*0.58);
+roll.rotation.z=Math.PI/2;g.add(roll);
+for(const sx of[-1.15,0,1.15]){const slot=mesh(new THREE.BoxGeometry(0.34,0.46,0.46),M.black,sx,-1.38,sign*0.58);g.add(slot);}
+g.userData.plate=p;clip.add(g);return g;}
+const plateF=plate(1),plateB=plate(-1);
+const spine=mesh(new THREE.CylinderGeometry(0.30,0.30,3.5,24),M.black,0,0.74,0);spine.rotation.z=Math.PI/2;clip.add(spine);
+// wire handles: loop tube pivoting at rolled ends
+function handle(sign){const g=new THREE.Group();g.position.set(0,-0.66,sign*0.58);
+const pts=[];pts.push(new THREE.Vector3(-1.15,0,0));
+pts.push(new THREE.Vector3(-1.28,0.95,sign*0.16));pts.push(new THREE.Vector3(-0.95,1.80,sign*0.26));
+pts.push(new THREE.Vector3(0,2.10,sign*0.30));pts.push(new THREE.Vector3(0.95,1.80,sign*0.26));
+pts.push(new THREE.Vector3(1.28,0.95,sign*0.16));pts.push(new THREE.Vector3(1.15,0,0));
+const curve=new THREE.CatmullRomCurve3(pts);
+g.add(mesh(new THREE.TubeGeometry(curve,64,0.085,12),M.chrome));
+for(const sx of[-1.15,1.15]){const foot=mesh(new THREE.CylinderGeometry(0.09,0.09,0.5,10),M.chrome,sx,0,0);
+foot.rotation.z=Math.PI/2;g.add(foot);}
+clip.add(g);return g;}
+const handleF=handle(1),handleB=handle(-1);
+// arrows
+function arrow(mat){const g=new THREE.Group();
+const shaft=mesh(new THREE.CylinderGeometry(0.075,0.075,0.85,12),mat,0,0.42,0);g.add(shaft);
+const head=mesh(new THREE.ConeGeometry(0.22,0.5,16),mat,0,1.08,0);g.add(head);g.visible=false;world.add(g);return g;}
+const arrL=arrow(M.green),arrR=arrow(M.green),arrBite=arrow(M.amber);
+arrL.position.set(-2.35,2.0,2.6);arrL.rotation.z=2.25;
+arrR.position.set(2.35,2.0,2.6);arrR.rotation.z=-2.25;
+arrBite.position.set(0,3.9,1.6);arrBite.rotation.x=Math.PI;
+// spark dots at hinge
+const sparks=[];
+for(let i=0;i<14;i++){const s=mesh(new THREE.SphereGeometry(0.07,10,10),M.amber);s.visible=false;world.add(s);sparks.push(s);}
+
+function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
+function pill(g,x,y,text,fs,bg,fg='#fff'){g.font=`800 ${fs}px Mont, sans-serif`;const w=g.measureText(text).width+fs*1.15,h=fs*1.62;
+g.fillStyle=bg;g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,h/2);g.fill();
+g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.fillText(text,x,y+fs*0.04);return w;}
+function captionAt(t){ // 2-4 word chunks, key word amber
+let cur=null;for(const s of SEQ)if(t>=s.t0-0.03)cur=s;
+if(!cur)return null;const ln=LINES[cur.li];const start=Math.floor(cur.k/3)*3;
+return{words:ln.slice(start,start+3),active:cur.k-start};}
+function drawOverlay(t){
+const g=octx;const u=W/1080;
+// wrong-answer pill + question (first ~4.6s, fade out)
+const hookA=1-sstep(T.squeeze-0.25,T.squeeze+0.35,t);
+if(hookA>0.01){g.save();g.globalAlpha=hookA;
+pill(g,W/2,150*u,'JUST TO LOOK TIDY?',54*u,'#e8322a');
+g.font=`${86*u}px Anton, sans-serif`;g.textAlign='center';g.textBaseline='middle';
+g.lineWidth=14*u;g.strokeStyle='rgba(0,0,0,0.85)';
+g.strokeText('WHY DO THE HANDLES',W/2,262*u);g.fillStyle='#fff';g.fillText('WHY DO THE HANDLES',W/2,262*u);
+g.strokeText('FOLD FLAT?',W/2,356*u);g.fillStyle='#ffc21c';g.fillText('FOLD FLAT?',W/2,356*u);
+g.restore();}
+// red circle on rolled hinge during hook+hinge beat
+const circA=Math.max(hookA,sstep(T.rolled-0.2,T.rolled+0.2,t)*(1-sstep(T.open,T.open+0.5,t)));
+if(circA>0.01){const[hx,hy]=project(new THREE.Vector3(1.15,1.64,1.05).applyMatrix4(world.matrixWorld));
+g.save();g.globalAlpha=circA;g.strokeStyle='#ff2d20';g.lineWidth=13*u;
+g.beginPath();g.arc(hx,hy,(120+10*Math.sin(t*7))*u,0,7);g.stroke();g.restore();}
+// labels
+const lab=(text,x,y,a,bg='#0d2b3d')=>{if(a>0.01){g.save();g.globalAlpha=a;pill(g,x*u,y*u,text,46*u,bg);g.restore();}};
+lab('ROLLED HINGE',760,880,sstep(T.rolled,T.rolled+0.3,t)*(1-sstep(T.flip-0.2,T.flip+0.3,t)));
+lab('SPRING STEEL',300,760,sstep(T.spring,T.spring+0.3,t)*(1-sstep(T.park-0.2,T.park+0.3,t)));
+lab('HANDLES PARK',540,560,sstep(T.park,T.park+0.3,t));
+// captions bottom
+const cap=captionAt(t);
+if(cap&&t>T.not-0.05){g.font=`${76*u}px Anton, sans-serif`;g.textAlign='left';g.textBaseline='middle';
+const words=cap.words.map(w=>w.replace(/[.,?]/g,'').toUpperCase());
+const widths=words.map(w=>g.measureText(w).width);const gap=26*u;
+const total=widths.reduce((a,b)=>a+b,0)+gap*(words.length-1);let x=(W-total)/2;const y=H-250*u;
+words.forEach((w,i)=>{g.lineWidth=15*u;g.strokeStyle='rgba(0,0,0,0.9)';g.strokeText(w,x,y);
+g.fillStyle=i===cap.active?'#ffc21c':'#ffffff';g.fillText(w,x,y);x+=widths[i]+gap;});}
+}
+function drawFrame(t){
+ // animation phases from measured word times
+ const squeeze=sstep(T.squeeze,T.hinges,t)*(1-sstep(T.flip-0.55,T.flip-0.05,t));
+ const open=sstep(T.jaws-0.15,T.open+0.25,t)*(1-sstep(T.flip-0.55,T.flip-0.05,t));
+ const flip=sstep(T.flip,T.lock+0.35,t);
+ const bitePulse=t>T.biting?Math.max(0,Math.sin((t-T.biting)*9))*Math.exp(-(t-T.biting)*1.4):0;
+ // handles: up -> squeezed together -> flipped flat against paper
+ const baseF=lerp(0.10,-0.46,squeeze),baseB=lerp(-0.10,0.46,squeeze);
+ handleF.rotation.x=lerp(baseF,2.72,flip);
+ handleB.rotation.x=lerp(baseB,-2.72,flip);
+ plateF.rotation.x=lerp(0,-0.30,open);plateB.rotation.x=lerp(0,0.30,open);
+ const ghost=sstep(T.squeeze,T.hinges,t)*(1-sstep(T.flip,T.lock,t));
+ plateF.userData.plate.material.transparent=true;
+ plateF.userData.plate.material.opacity=lerp(1,0.32,ghost);
+ plateF.userData.plate.material.color.setHex(ghost>0.5?0x14586b:0x14181d);
+ clip.position.y=2.30+0.35*open-0.06*bitePulse;
+ paperG.position.y=-0.55-0.28*sstep(T.open,T.open+0.8,t)*(1-sstep(T.flip,T.flip+0.6,t));
+ world.rotation.y=lerp(-0.34,0.40,sstep(0,CFG.duration,t))+0.05*Math.sin(t*0.9);
+ world.position.y=0.12*Math.sin(t*1.3);
+ arrL.visible=arrR.visible=t>T.hinges-0.2&&t<T.flip;
+ const ap=0.85+0.18*Math.sin(t*10);arrL.scale.setScalar(ap);arrR.scale.setScalar(ap);
+ arrBite.visible=t>T.biting-0.15&&t<T.park+0.4;arrBite.scale.setScalar(0.9+0.25*bitePulse);
+ sparks.forEach((s,i)=>{const on=t>T.rolled&&t<T.open+0.4;s.visible=on;
+  if(on){const a=i/14*Math.PI*2+t*2.2;s.position.set(1.15+Math.cos(a)*0.85,1.64+Math.sin(a)*0.85,1.2);}});
+ // camera: never still, orbit + push per beat, pull back payoff
+ const push=lerp(13.6,11.4,sstep(T.squeeze,T.open,t))+lerp(0,1.5,sstep(T.park,CFG.duration,t));
+ const ang=lerp(-0.16,0.22,sstep(0,CFG.duration,t))+0.035*Math.sin(t*0.8);
+ camera.position.set(Math.sin(ang)*push,lerp(2.4,1.5,sstep(T.flip,T.spring,t))+0.25*Math.sin(t*0.7),Math.cos(ang)*push);
+ camera.lookAt(0,0.75,0);
+ renderer.render(scene,camera);
+ octx.fillStyle='#0a1a2e';octx.fillRect(0,0,W,H);
+ octx.drawImage(glc,0,0,W,H);
+ drawOverlay(t);
+}
+window.__frame=f=>{drawFrame(f/CFG.fps);return out.toDataURL('image/jpeg',0.92);};
+await Promise.all([document.fonts.load('80px Anton'),document.fonts.load('800 50px Mont')]);await document.fonts.ready;
+drawFrame(0);window.__ready=true;
+</script></body></html>

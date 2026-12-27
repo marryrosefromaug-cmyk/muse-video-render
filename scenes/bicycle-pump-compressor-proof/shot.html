@@ -452,8 +452,8 @@ valveG.position.set(-0.8,2.62,0.35);
 // ---------- camera ----------
 const POSE={
  HOOK:{p:V3(0.9,2.25,14.3),l:V3(0,2.08,0),f:44},
- PISTON:{p:V3(0.3,2.55,12.9),l:V3(-0.55,2.43,0),f:44},
- GAUGE:{p:V3(1.4,2.15,12.8),l:V3(0.1,2.03,0.3),f:44},
+ PISTON:{p:V3(0.65,2.55,13.5),l:V3(-0.2,2.43,0),f:44},
+ GAUGE:{p:V3(1.65,2.15,13.2),l:V3(0.35,2.03,0.3),f:44},
  EMPTY:{p:V3(1.1,2.15,14.2),l:V3(0,2.03,0),f:44},
  TANK:{p:V3(0.9,2.40,14.4),l:V3(-0.1,2.18,0),f:44},
  FIGHT:{p:V3(0.2,2.70,12.8),l:V3(-0.65,2.78,0),f:44},
@@ -497,7 +497,7 @@ function camAt(t){
   return{p,l,f,pulse,target:cur.l,roll:Math.sin(t*0.5)*0.003};
 }
 const LABELS=[
- {txt:'PISTON',t0:T.piston,t1:LE(1)+0.6,at:()=>V3(pumpG.position.x,2.35,0.45),dx:-0.16,dy:-0.02},
+ {txt:'PISTON',t0:T.piston,t1:LE(1)+0.6,at:()=>V3(pumpG.position.x,2.35,0.45),dx:-0.05,dy:-0.02},
  {txt:'100 PSI',t0:T.hundred,t1:LE(2)+0.9,at:()=>V3(gaugeG.position.x,gaugeG.position.y,0.95),dx:0,dy:-0.10,huge:true},
  {txt:'STEEL TANK',t0:T.tank,t1:LE(4)+0.7,at:()=>V3(-0.15,1.18,0.8),dx:0,dy:0.10,big:true},
  {txt:'MOTOR + CRANK',t0:T.motor,t1:LE(6)+0.8,at:()=>V3(0.95,2.75,0.4),dx:0.05,dy:-0.09},

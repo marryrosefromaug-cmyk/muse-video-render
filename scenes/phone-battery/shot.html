@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>What's Inside a Smartphone Battery?</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block;background:#000}
+#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Phone Battery stills. Psychology polish, locked v4. Opaque. Hero number only: 80% CAPACITY. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:0,width:1080,height:1920,voiceOffset:0.4};
+const RENDER=Q.has('render');
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+let LINES=[],SEQ=[];
+{ const r=await fetch('build/words.json'); const d=await r.json();
+  LINES=d.lines.map(l=>l.split(/\s+/)); let wi=0;
+  LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++]; if(s)SEQ.push({li,k,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});})); }
+CFG.duration=Math.ceil((SEQ.at(-1).t1+1.4)*2)/2;
+const FRAMES=Math.round(CFG.duration*CFG.fps);
+const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
+const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
+const T={swells:WT(0,8),eighty:WT(1,5),separation:WT(2,7),shelves:WT(3,5),
+ anode:WT(4,4),cathode:WT(4,9),separator:WT(5,5),charging:WT(6,0),blocked:WT(7,3),
+ swim:WT(8,5),longroad:WT(9,4),screen:WT(10,4),hotels:WT(11,2),wear:WT(12,0),
+ puncture:WT(13,1),tank:WT(14,6),send:WT(15,0)};
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1; renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x101b2e);
+scene.fog=new THREE.Fog(0x101b2e,26,52);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.5; }
+const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,90);
+const out=document.getElementById('out'), octx=out.getContext('2d');
+let W=720,H=1280;
+function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
+  const rs=parseFloat(Q.get('rs')||'0.75');
+  renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);
+  out.width=W; out.height=H; }
+function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+const woodT=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#7a4e2c';g.fillRect(0,0,w,h);
+  for(let i=0;i<60;i++){const y=(i*37)%h;g.strokeStyle=i%3?'rgba(52,30,14,0.35)':'rgba(190,135,80,0.30)';
+    g.lineWidth=2+(i%4);g.beginPath();
+    for(let x=0;x<=w;x+=32)g.lineTo(x,y+Math.sin(x*0.03+i)*3);g.stroke();}
+  for(let i=0;i<900;i++){g.fillStyle='rgba(40,22,10,0.18)';g.fillRect((i*61)%w,(i*107)%h,4,2);}});
+woodT.repeat.set(1,1);
+const foilT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#c8ccd2';g.fillRect(0,0,w,h);
+  for(let i=0;i<1600;i++){const v=175+((i*29)%55);g.fillStyle=`rgb(${v},${v+3},${v+8})`;
+    g.fillRect((i*59)%w,(i*107)%h,5,2);}
+  g.strokeStyle='rgba(110,118,128,0.5)';g.lineWidth=3;g.strokeRect(8,8,w-16,h-16);});
+const sepT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#f2ead2';g.fillRect(0,0,w,h);
+  for(let y=14;y<h;y+=26)for(let x=14;x<w;x+=26){g.fillStyle='rgba(150,135,95,0.55)';
+    g.beginPath();g.arc(x+((y/26)%2)*8,y,4.5,0,7);g.fill();}});
+sepT.repeat.set(1,3);
+const std=(c,r=0.6,m=0.1,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
+const M={
+ desk:std(0xffffff,0.85,0,{map:woodT}), wall:std(0x16263f,0.95,0),
+ phoneBody:std(0x2b3442,0.35,0.85), phoneEdge:std(0x8fa3b8,0.28,0.95),
+ glass:std(0x0d1622,0.16,0.4), screen:std(0x1d4e6e,0.25,0.2,{emissive:0x0e3a56,emissiveIntensity:0.9}),
+ foil:std(0xffffff,0.42,0.75,{map:foilT}), graphite:std(0x33383f,0.8,0.25),
+ graphiteL:std(0x4a515a,0.75,0.3), cathode:std(0xb87333,0.45,0.8), cathodeL:std(0xd99a5b,0.45,0.8),
+ separator:std(0xffffff,0.9,0,{map:sepT}), copper:std(0xc47b42,0.35,0.9),
+ green:std(0x2ee66b,0.35,0.1,{emissive:0x12b84a,emissiveIntensity:1.0}),
+ yellow:std(0xffc21c,0.35,0.1,{emissive:0x9a6a00,emissiveIntensity:0.9}),
+ red:std(0xe8322a,0.4,0.1,{emissive:0xa3120c,emissiveIntensity:0.9}),
+ white:std(0xffffff,0.6,0), dark:std(0x22262c,0.85,0.1),
+ hotelA:std(0x8a4a3a,0.85,0), hotelB:std(0x3a5a7a,0.85,0), roof:std(0x2e2a33,0.9,0),
+ winLit:std(0xffd98a,0.5,0,{emissive:0xcc9420,emissiveIntensity:1.2}),
+ luggage:std(0xc0392b,0.7,0), cable:std(0xe8e8e8,0.6,0),
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
+  const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=24){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,26,20),mat);
+  m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+function tubeBetween(a,b,r,mat,parent){
+  const d=b.clone().sub(a), len=d.length();
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,14),mat);
+  m.position.copy(a).addScaledVector(d,0.5);
+  m.quaternion.setFromUnitVectors(V3(0,1,0),d.normalize());
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function arrow(from,to,r,mat,parent){
+  const g=new THREE.Group(); parent.add(g);
+  tubeBetween(from,to,r,mat,g);
+  const d=to.clone().sub(from).normalize();
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(r*2.6,r*7,18),mat);
+  cone.position.copy(to).addScaledVector(d,r*3);
+  cone.quaternion.setFromUnitVectors(V3(0,1,0),d); cone.castShadow=true; g.add(cone);
+  return g; }
+scene.add(new THREE.HemisphereLight(0xdceeff,0x2a1e12,0.95));
+const sun=new THREE.DirectionalLight(0xfff1da,2.8);
+sun.position.set(6,10,8); sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-9; sun.shadow.camera.right=9;
+sun.shadow.camera.top=9; sun.shadow.camera.bottom=-7; sun.shadow.bias=-0.0004;
+scene.add(sun);
+const fill=new THREE.PointLight(0xbfd9ff,16,26,1.8); fill.position.set(-6,4,8); scene.add(fill);
+const focusLight=new THREE.PointLight(0xffffff,0,12,1.9); scene.add(focusLight);
+const warnLight=new THREE.PointLight(0xff3020,0,9,1.8); warnLight.position.set(0,0,3.2); scene.add(warnLight);
+
+// ---------- world: desk, wall, phone hero ----------
+box(22,13,0.4,M.wall,0,2.2,-4.2);                       // back wall
+const desk=box(20,0.5,11,M.desk,0,-3.55,1.2,scene,0.06); // desk top y=-3.3
+box(20,3.2,0.5,M.dark,0,-5.4,6.4);                      // desk front edge
+// soft warm lamp glow disc on wall (grounded prop: lamp base on desk left)
+cyl(0.55,0.7,0.22,M.dark,-4.6,-3.19,-1.4,scene,28);
+tubeBetween(V3(-4.6,-3.1,-1.4),V3(-4.3,-0.4,-1.4),0.07,M.dark,scene);
+const shade=cyl(0.55,0.95,1.0,std(0xf2d8a8,0.8,0,{emissive:0xcc9420,emissiveIntensity:0.55}),-4.25,0.05,-1.4,scene,28);
+// charger plug block on desk + cable to phone bottom
+box(0.85,0.5,0.85,M.white,3.4,-3.05,1.6,scene,0.12);
+{ const pts=[V3(3.15,-2.95,1.5),V3(2.3,-3.18,1.9),V3(1.2,-3.22,1.7),V3(0.45,-3.05,1.0),V3(0.3,-2.55,0.45)];
+  const tube=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,0.055,10),M.cable);
+  tube.castShadow=true; scene.add(tube); }
+// phone stand grounded on desk
+box(2.6,0.22,1.5,M.dark,0,-3.19,0.35,scene,0.06);
+box(2.6,0.55,0.22,M.dark,0,-2.95,1.02,scene,0.05);
+
+const phone=new THREE.Group(); phone.position.set(0,0.15,0); phone.rotation.y=-0.10; scene.add(phone);
+box(4.05,6.3,0.42,M.phoneBody,0,-0.15,0,phone,0.32);                    // body, bottom y=-3.35 near desk
+box(4.17,6.42,0.30,M.phoneEdge,0,-0.15,-0.08,phone,0.34);              // metal rim behind
+box(3.62,1.7,0.10,M.glass,0,2.05,0.24,phone,0.16);                // screen glass top
+const screenMesh=box(3.34,1.44,0.05,M.screen,0,2.05,0.30,phone,0.10);
+// battery icon outline on screen (no numbers): rounded rect frame + cap + fill bar
+box(1.5,0.62,0.04,M.white,0,2.05,0.34,phone,0.08);
+box(1.34,0.46,0.045,M.screen,0,2.05,0.345,phone,0.06);
+const battFill=box(0.95,0.34,0.05,M.green,-0.16,2.05,0.35,phone,0.04);
+box(0.14,0.3,0.04,M.white,0.83,2.05,0.34,phone,0.04);
+// cutaway window frame lower 2/3
+box(3.62,3.95,0.10,M.dark,0,-1.25,0.20,phone,0.14);
+const pouch=box(3.35,3.65,0.16,M.foil,0,-1.25,0.27,phone,0.10);
+// swollen bulge (hook + safety): flattened sphere pushing front, red rim ring
+const bulge=box(3.05,3.35,0.55,M.foil,0,-1.25,0.42,phone,0.28);
+const warnRing=new THREE.Mesh(new THREE.TorusGeometry(1.42,0.055,12,64),M.red);
+warnRing.position.set(0,-1.25,0.74); warnRing.scale.set(1.12,1.22,1); phone.add(warnRing);
+// layer shelves inside pouch: anode left graphite sheets, cathode right copper sheets
+const anodeGrp=new THREE.Group(); phone.add(anodeGrp);
+const cathodeGrp=new THREE.Group(); phone.add(cathodeGrp);
+for(let i=0;i<9;i++){
+  box(1.28,0.28,0.10,i%2?M.graphite:M.graphiteL,-0.95,-2.72+i*0.37,0.40,anodeGrp,0.03);
+  box(1.28,0.28,0.10,i%2?M.cathode:M.cathodeL,0.95,-2.72+i*0.37,0.40,cathodeGrp,0.03);
+}
+const sepMesh=box(0.30,3.35,0.08,M.separator,0,-1.25,0.42,phone,0.03);
+// electrolyte droplets on separator
+const drops=[];
+for(let i=0;i<12;i++){const d=sph(0.05,std(0x9fd8f2,0.3,0,{emissive:0x2a6a8a,emissiveIntensity:0.7}),(i%3-1)*0.10,-2.6+i*0.29,0.50,phone);drops.push(d);}
+// ion dots (green) + electron dots (yellow)
+const ions=[],electrons=[];
+for(let i=0;i<14;i++) ions.push(sph(0.085,M.green,0.95,-2.6+(i%7)*0.5,0.56,phone));
+for(let i=0;i<10;i++) electrons.push(sph(0.075,M.yellow,0,0,0.56,phone));
+// small direction arrows (short, clear)
+const ionArrow=arrow(V3(0.55,0.55,0.62),V3(-0.35,0.55,0.62),0.045,M.green,phone);
+const elecArrow=arrow(V3(1.95,-2.2,0.3),V3(1.95,1.2,0.3),0.04,M.yellow,scene);
+const blockX=new THREE.Group(); phone.add(blockX);
+{ const a=box(0.5,0.11,0.06,M.red,0,0,0,blockX,0.03); a.rotation.z=0.7;
+  const b=box(0.5,0.11,0.06,M.red,0,0,0,blockX,0.03); b.rotation.z=-0.7;
+  blockX.position.set(0,-0.2,0.66); }
+// wear cracks on shelves
+const crackGrp=new THREE.Group(); phone.add(crackGrp);
+for(let i=0;i<6;i++){const c=box(0.05,0.55,0.04,M.dark,-1.15+(i%3)*0.35,-2.2+Math.floor(i/3)*1.6,0.48,crackGrp);
+  c.rotation.z=(i%2?0.5:-0.45);}
+// analogy hotels on desk front, grounded
+const hotelGrp=new THREE.Group(); scene.add(hotelGrp);
+function hotel(x,mat){
+  const g=new THREE.Group(); g.position.set(x,-3.3,3.1); hotelGrp.add(g);
+  box(1.5,2.3,1.1,mat,0,1.15,0,g,0.06);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(1.25,0.75,4),M.roof);
+  roof.position.set(0,2.68,0); roof.rotation.y=Math.PI/4; roof.castShadow=true; g.add(roof);
+  for(let r=0;r<3;r++)for(let c=0;c<2;c++)
+    box(0.34,0.42,0.05,M.winLit,-0.36+c*0.72,0.62+r*0.68,0.57,g,0.03);
+  box(0.44,0.8,0.06,M.dark,0,0.4,0.57,g,0.03);
+  return g;
+}
+hotel(-2.15,M.hotelA); hotel(2.15,M.hotelB); hotelGrp.scale.setScalar(0.88);
+const suitcase=box(0.75,0.95,0.35,M.luggage,0,-2.82,3.55,hotelGrp,0.08);
+box(0.4,0.1,0.08,M.dark,0,-2.28,3.55,hotelGrp,0.03);
+const guestDots=[];
+for(let i=0;i<5;i++) guestDots.push(sph(0.09,M.green,0,-2.5,3.7,hotelGrp));
+
+const POSE={
+ HOOK:{p:V3(2.6,2.4,15.5),l:V3(0,-0.2,0),f:44},
+ HERO:{p:V3(-2.2,1.6,12.5),l:V3(0,-0.5,0),f:43},
+ SHELVES:{p:V3(0,0.6,11.5),l:V3(0,-1.0,0.3),f:42},
+ SEPARATOR:{p:V3(-2.6,0.8,10.5),l:V3(0,-1.0,0.3),f:42},
+ CHARGING:{p:V3(2.4,0.4,11.5),l:V3(0,-1.0,0.3),f:42},
+ BLOCKED:{p:V3(0,0.2,10.0),l:V3(0,-0.8,0.3),f:42},
+ LONGROAD:{p:V3(4.2,2.2,13.5),l:V3(0.4,0,0),f:43},
+ ANALOGY:{p:V3(0,2.0,18.5),l:V3(0,-1.7,1.6),f:44},
+ SAFETY:{p:V3(-2.8,1.8,13.0),l:V3(0,-0.7,0),f:43},
+ PAYOFF:{p:V3(2.6,2.4,15.5),l:V3(0,-0.2,0),f:44},
+};
+const CUES=[
+ {name:'hook',t:LS(0),pose:'HOOK'},{name:'hero',t:T.eighty,pose:'HERO'},
+ {name:'shelves',t:T.shelves,pose:'SHELVES'},{name:'separator',t:T.separator,pose:'SEPARATOR'},
+ {name:'charging',t:T.charging,pose:'CHARGING'},{name:'blocked',t:T.blocked,pose:'BLOCKED'},
+ {name:'longroad',t:T.longroad,pose:'LONGROAD'},{name:'analogy',t:T.hotels,pose:'ANALOGY'},
+ {name:'safety',t:T.puncture,pose:'SAFETY'},{name:'payoff',t:T.tank,pose:'PAYOFF'},
+];
+window.__cues=CUES.map(c=>({name:c.name,t:c.t}));
+function camAt(t){
+  let i=0; for(let k=0;k<CUES.length;k++) if(t>=CUES[k].t-0.55) i=k;
+  const cur=POSE[CUES[i].pose], prev=POSE[CUES[Math.max(0,i-1)].pose];
+  const t0=CUES[i].t-0.55, dur=0.55;
+  const u=i===0?1:clamp01((t-t0)/dur), e=u*u*(3-2*u);
+  const nextT=i+1<CUES.length?CUES[i+1].t-0.55:CFG.duration;
+  const p=prev.p.clone().lerp(cur.p,e), l=prev.l.clone().lerp(cur.l,e);
+  p.y+=Math.sin(clamp01(u)*Math.PI)*0.08;
+  let f=lerp(prev.f,cur.f,clamp01(e))+Math.sin(u*Math.PI)*2.0;
+  const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
+  if(CUES[i].name==='payoff'){ // CTA pull-back then settle for loop
+    const pb=sstep(0,0.7,hold)*(1-sstep(0.88,1,hold)*0.5);
+    p.z+=pb*2.4; p.y+=pb*1.2; p.x+=Math.sin(hold*Math.PI)*0.6;
+  } else {
+    p.z-=hold*0.85;p.x+=Math.sin(hold*Math.PI)*0.55;p.y+=Math.sin(hold*Math.PI)*0.28;
+  }
+  const pulse=Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5);
+  return{p,l,f,pulse,target:cur.l,roll:Math.sin(t*0.5)*0.003};
+}
+const LABELS=[
+ {txt:'80% CAPACITY',t0:T.eighty,t1:LE(1)+0.9,at:()=>V3(0,0.85,0.6),dx:0,dy:-0.05,huge:true},
+ {txt:'ANODE',t0:T.shelves,t1:LE(4)+0.5,at:()=>V3(-0.95,0.55,0.5),dx:-0.06,dy:-0.06},
+ {txt:'CATHODE',t0:T.cathode,t1:LE(4)+0.9,at:()=>V3(0.95,0.55,0.5),dx:0.06,dy:-0.06},
+ {txt:'SEPARATOR + ELECTROLYTE',t0:T.separator,t1:LE(5)+0.7,at:()=>V3(0,0.55,0.5),dx:0,dy:-0.07},
+ {txt:'LITHIUM IONS',t0:T.charging+0.5,t1:LE(6)+0.5,at:()=>V3(0.2,0.55,0.62),dx:0,dy:-0.08},
+ {txt:'ELECTRONS BLOCKED',t0:T.blocked,t1:LE(7)+0.7,at:()=>V3(0,-0.2,0.66),dx:0,dy:-0.10},
+ {txt:'ELECTRONS: LONG ROAD',t0:T.longroad,t1:LE(9)+0.7,at:()=>V3(1.95,0.4,0.3),dx:0.02,dy:-0.08},
+ {txt:'GUESTS INSIDE, LUGGAGE OUTSIDE',t0:T.hotels+0.6,t1:LE(11)+0.7,at:()=>V3(0,-1.9,3.6),dx:0,dy:-0.07},
+ {txt:'STOP CHARGING',t0:LS(13),t1:LE(13)+0.9,at:()=>V3(0,-1.25,0.8),dx:0,dy:-0.13,huge:true},
+];
+function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
+function update(t){
+  const c=camAt(t);camera.position.copy(c.p);camera.lookAt(c.l);camera.rotateZ(c.roll||0);
+  focusLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.4);
+  focusLight.intensity=c.pulse*6;
+  camera.fov=c.f;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+  window.__pulse=c.pulse;
+  // swell bulge: hook danger -> shrinks as explanation starts -> back at safety
+  const swell=Math.max(1-sstep(T.eighty-0.3,T.separation+0.4,t),
+    sstep(T.wear,T.puncture+0.3,t)*(1-0.65*sstep(T.tank,T.send+0.5,t)));
+  bulge.visible=swell>0.03; bulge.scale.set(0.92+0.08*swell,0.94+0.06*swell,Math.max(0.05,swell)); bulge.position.z=0.30+0.14*swell;
+  warnRing.visible=swell>0.03;
+  warnRing.scale.set(1.12*Math.max(0.01,swell),1.22*Math.max(0.01,swell),1);
+  warnLight.intensity=swell*(2.2+1.4*Math.sin(t*6));
+  // layers visible after shelves beat (pouch ghost before: bulge covers)
+  const layers=sstep(T.shelves-0.5,T.shelves+0.3,t);
+  anodeGrp.visible=cathodeGrp.visible=sepMesh.visible=layers>0.03;
+  anodeGrp.position.x=-(1-layers)*0.5; cathodeGrp.position.x=(1-layers)*0.5;
+  drops.forEach(d=>d.visible=t>T.separator-0.3);
+  // ion flow: charging cathode->anode, discharge anode->cathode
+  const chargeU=sstep(T.charging,T.charging+3.2,t);
+  const disU=sstep(T.swim,T.swim+2.6,t);
+  ions.forEach((d,i)=>{
+    const row=-2.65+(i%7)*0.46, off=(i%5)*0.09;
+    let x=0.95;
+    if(t<T.charging) x=0.95-off;
+    else if(t<T.swim) x=lerp(0.95,-0.95,clamp01(chargeU*1.15-off));
+    else x=lerp(-0.95,0.95,clamp01(disU*1.15-off));
+    d.position.set(x,row+Math.sin(t*3+i)*0.03,0.56);
+    d.visible=layers>0.03;
+  });
+  ionArrow.visible=t>T.charging-0.2&&t<T.blocked+1.2;
+  ionArrow.scale.x=t>T.swim?-1:1;
+  // electrons: blocked at separator, then long road around right side to screen
+  const roadU=sstep(T.longroad-0.6,T.longroad+2.8,t);
+  electrons.forEach((d,i)=>{
+    if(t<T.blocked||t>T.hotels){ d.visible=false; return; }
+    d.visible=true;
+    if(roadU<0.02){ d.position.set(0.42+(i%3)*0.14,-1.9+Math.floor(i/3)*0.85,0.56); }
+    else{
+      const u=(roadU*1.2+i*0.07)%1;
+      // path: pouch right edge -> up outside phone -> screen
+      const px=u<0.35?lerp(1.2,2.05,u/0.35):2.05;
+      const py=u<0.35?-2.0:lerp(-2.0,2.45,(u-0.35)/0.65);
+      d.position.set(px,py,0.45);
+    }
+  });
+  blockX.visible=t>T.blocked-0.2&&t<T.longroad+0.4;
+  elecArrow.visible=roadU>0.05&&t<T.hotels;
+  crackGrp.visible=t>T.wear-0.3;
+  battFill.scale.x=t>T.wear?0.72:1; battFill.position.x=t>T.wear?-0.30:-0.16;
+  screenMesh.material.emissiveIntensity=t>T.screen?1.5:0.9;
+  // hotels rise from desk at analogy, sink after
+  const ana=sstep(T.hotels-0.5,T.hotels+0.3,t)*(1-sstep(T.wear-0.5,T.wear+0.2,t));
+  hotelGrp.visible=ana>0.02; hotelGrp.position.y=-(1-ana)*3.4;
+  guestDots.forEach((d,i)=>{
+    const u=((t*0.22+i*0.18)%1);
+    d.position.set(lerp(-2.15,2.15,u),-2.45+Math.sin(u*Math.PI)*0.35,3.75);
+  });
+  suitcase.position.x=Math.sin(t*0.9)*1.6;
+}
+function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
+  let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
+  const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
+  const nxt=SEQ.find(s=>s.li===li+1);
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
+  const said=inLine.filter(s=>s.t0-0.05<=t);
+  return[li,said.length?said.at(-1).k:-1,true]; }
+function drawOverlay(t){
+  for(const L of LABELS){
+    const a=sstep(L.t0,L.t0+0.3,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
+    const pop=L.huge?1+0.18*Math.exp(-Math.max(0,t-L.t0)*6):1;
+    const [ax,ay]=project(L.at());
+    let s=Math.round(H*(L.huge?0.041:0.027)*pop);
+    octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
+    while(octx.measureText(L.txt).width+s*1.5>W*0.92&&s>18){s-=3;
+      octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;}
+    const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
+    let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;
+    px=Math.max(10,Math.min(W-pw-10,px)); py=Math.max(H*0.205,Math.min(H-ph-H*0.03,py));
+    octx.globalAlpha=a;
+    octx.strokeStyle='rgba(255,255,255,0.75)'; octx.lineWidth=Math.max(2,H*0.0016);
+    octx.beginPath(); octx.moveTo(ax,ay); octx.lineTo(px+pw/2,py+ph/2); octx.stroke();
+    octx.fillStyle='#fff'; octx.beginPath(); octx.arc(ax,ay,Math.max(3,H*0.0035),0,7); octx.fill();
+    octx.fillStyle=L.huge?'rgba(10,48,20,0.92)':'rgba(10,16,24,0.84)';
+    octx.beginPath(); octx.roundRect(px,py,pw,ph,ph/2); octx.fill();
+    octx.strokeStyle=L.huge?'#2ee66b':'rgba(140,220,245,0.9)';
+    octx.lineWidth=Math.max(2,H*(L.huge?0.0026:0.0018)); octx.stroke();
+    octx.fillStyle='#fff'; octx.textBaseline='middle'; octx.textAlign='center';
+    octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
+    octx.globalAlpha=1;
+  }
+  { const fl=t-T.separation;
+    if(fl>=-0.02&&fl<1.15){ const a=sstep(-0.02,0.10,fl)*(1-sstep(0.88,1.15,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.060*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText('IT STORES A SEPARATION').width>W*0.74&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.42;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText('IT STORES A SEPARATION',W/2,H*0.315); octx.strokeText('IT STORES A SEPARATION',W/2,H*0.315);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText('IT STORES A SEPARATION',W/2,H*0.315);
+      octx.restore(); octx.textAlign='left'; } }
+  const [li,wi,show]=captionAt(t); if(!show||li<0) return;
+  const words=LINES[li]; const chunks=[]; let ci=0;
+  while(ci<words.length){ let n=Math.min(3,words.length-ci);
+    if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
+  const cur=wi<0?chunks[0]:(chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1));
+  const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
+  const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
+  let size=Math.round(H*0.048);
+  const setFont=()=>{octx.font=`${size}px Anton,"Arial Narrow",sans-serif`;};
+  setFont();
+  const sp=()=>octx.measureText(' ').width*2.7;
+  let total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1);
+  while(total>W*0.80&&size>20){ size-=4; setFont();
+    total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1); }
+  octx.textBaseline='middle'; octx.lineJoin='round'; octx.miterLimit=2;
+  let x=W/2-total/2; const y=H*0.145;
+  chunkWords.forEach((wd,n)=>{
+    const k=cur[0]+n, active=(k===wi);
+    const wStart=(SEQ.find(s2=>s2.li===li&&s2.k===k)||{t0:t}).t0;
+    const scale=active?1.07+0.11*Math.exp(-Math.max(0,t-wStart)*9):1.0;
+    octx.save(); octx.translate(x+octx.measureText(wd).width/2,y); octx.scale(scale,scale);
+    octx.textAlign='center';
+    octx.shadowColor=active?'rgba(255,30,30,0.95)':'rgba(220,20,20,0.75)';
+    octx.shadowBlur=size*(active?0.42:0.30); octx.shadowOffsetX=size*0.045; octx.shadowOffsetY=size*0.045;
+    octx.strokeStyle='#000'; octx.lineWidth=size*0.20;
+    octx.strokeText(wd,0,0); octx.strokeText(wd,0,0);
+    octx.shadowColor='transparent'; octx.fillStyle='#fff'; octx.fillText(wd,0,0);
+    octx.restore(); octx.textAlign='left';
+    x+=octx.measureText(wd).width+sp(); });
+}
+const grainC=document.createElement('canvas');
+{ grainC.width=grainC.height=256; const g=grainC.getContext('2d');
+  const img=g.createImageData(256,256);
+  for(let i=0;i<img.data.length;i+=4){ const v=110+((i*2654435761)%90);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
+  g.putImageData(img,0,0); }
+function drawFrame(t){
+  update(t);
+  renderer.setRenderTarget(null); renderer.render(scene,camera);
+  octx.globalAlpha=1;
+  try{ octx.filter='saturate(1.06) contrast(1.06) brightness(1.0)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(10,20,14,${0.22+0.16*(window.__pulse||0)})`);
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
+  { const fi=Math.round(t*CFG.fps), ox=(fi*73)%256, oy=(fi*149)%256;
+    octx.globalAlpha=0.04; octx.globalCompositeOperation='overlay';
+    for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
+  const fade=(1-sstep(0,0.12,t));
+  if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
+  drawOverlay(t);
+}
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
+  try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
+setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
+window.__info={fps:CFG.fps,frames:FRAMES,width:CFG.width,height:CFG.height,
+  duration:CFG.duration,voiceOffset:CFG.voiceOffset,estimatedTiming:false};
+window.__frame=(i,type='image/jpeg',q=0.95)=>{drawFrame(i/CFG.fps);return out.toDataURL(type,q);};
+window.__ready=true;
+if(!RENDER){ let t0=parseFloat(Q.get('t')||'1');
+  const loop=now=>{drawFrame((t0+now/1000)%CFG.duration);requestAnimationFrame(loop);};
+  requestAnimationFrame(loop); }
+</script></body></html>

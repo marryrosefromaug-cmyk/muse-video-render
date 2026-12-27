@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>How a Rope Becomes a Bridge</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block;background:#000}
+#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Rope -> suspension bridge. Roadwoven transformation + counter, mazeed improvement:
+   scroll-stop first frame (man hanging from fraying rope over gorge), VO-synced
+   camera never still, sag/tension physics (straight = pull multiplies, sag saves).
+   Hero number only: 2,023 m longest suspension main span. Original scene. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:0,width:1080,height:1920,voiceOffset:0.4};
+const RENDER=Q.has('render');
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+const smoother=u=>{u=clamp01(u);return u*u*u*(u*(u*6-15)+10);};
+let LINES=[],SEQ=[];
+{ const r=await fetch('build/words.json'); const d=await r.json();
+  LINES=d.lines.map(l=>l.split(/\s+/)); let wi=0;
+  LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++]; if(s)SEQ.push({li,k,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});})); }
+CFG.duration=Math.ceil((SEQ.at(-1).t1+1.4)*2)/2;
+const FRAMES=Math.round(CFG.duration*CFG.fps);
+const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
+const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
+const T={rope:WT(0,2),bridge:WT(0,6),kill:WT(0,12),
+ straight:WT(1,3),anchors:WT(1,6),many:WT(1,8),weight:WT(1,11),
+ sag:WT(2,3),curve:WT(2,7),cuts:WT(2,9),force:WT(2,12),
+ second:WT(3,2),boards:WT(3,6),feet:WT(3,9),floor:WT(3,13),
+ hand:WT(4,1),beside:WT(4,3),step:WT(4,7),shared:WT(4,10),
+ cables:WT(5,3),towers:WT(5,5),deck:WT(5,8),level:WT(5,11),
+ climbs:WT(6,2),hangers:WT(6,4),sideways:WT(6,7),tension:WT(6,11),
+ push:WT(7,2),down:WT(7,6),refuse:WT(7,9),
+ frayed:WT(8,1),steel:WT(8,5),wires:WT(8,6),cable:WT(8,12),
+ stiffen:WT(9,0),wind:WT(9,4),sways:WT(9,9),twisting:WT(9,11),
+ longest:WT(10,2),span:WT(10,4),two:WT(10,6),metres:WT(10,9),
+ share:WT(11,0),learned:WT(11,9),hang:WT(11,12)};
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.10; renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8ec9e8);
+scene.fog=new THREE.Fog(0x8ec9e8,26,55);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.42; }
+const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,120);
+const out=document.getElementById('out'), octx=out.getContext('2d');
+let W=720,H=1280;
+function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
+  const rs=parseFloat(Q.get('rs')||'0.75');
+  renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);
+  out.width=W; out.height=H; }
+function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+const rockT=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#8a6a52';g.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=34){g.fillStyle=['rgba(70,48,34,0.5)','rgba(190,150,110,0.35)','rgba(110,80,58,0.45)'][(y/34)%3];
+    g.fillRect(0,y,w,10+((y*7)%14));}
+  for(let i=0;i<260;i++){const x=(i*97)%w,y=(i*61)%h;
+    g.fillStyle=['#7a5c44','#9a7a5c','#6b4e38','#a8896a'][i%4];
+    g.beginPath();g.ellipse(x,y,14+(i%5)*9,7+(i%3)*5,(i%7)*0.4,0,7);g.fill();}
+  for(let i=0;i<7000;i++){const v=(i*31)%60;
+    g.fillStyle=`rgba(${110+v},${84+v*0.7},${58+v*0.4},0.55)`;
+    g.fillRect((i*73)%w,(i*149)%h,3,2);}});
+rockT.repeat.set(2.5,2.5);
+const grassT=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#5d8a44';g.fillRect(0,0,w,h);
+  for(let i=0;i<200;i++){const x=(i*97)%w,y=(i*61)%h,r=14+((i*37)%46);
+    g.fillStyle=['#4f7c3a','#6b9a4e','#587f3e','#77a85a'][i%4];
+    g.beginPath();g.ellipse(x,y,r,r*0.4,(i%7)*0.4,0,7);g.fill();}
+  for(let i=0;i<12000;i++){const v=(i*31)%70;
+    g.fillStyle=`rgba(${70+v},${120+v*0.7},${50+v*0.4},0.65)`;
+    g.fillRect((i*73)%w,(i*149)%h,2,4);}});
+grassT.repeat.set(4,4);
+const woodT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#9a6c3c';g.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=18){g.fillStyle='rgba(90,56,26,0.55)';g.fillRect(0,y,w,2);
+    g.fillStyle='rgba(220,170,110,0.30)';g.fillRect(0,y+3,w,3);}
+  for(let i=0;i<60;i++){g.strokeStyle='rgba(110,70,34,0.5)';g.lineWidth=2;
+    g.beginPath();g.moveTo(0,(i*37)%h);
+    g.bezierCurveTo(w*0.3,(i*37)%h+8,w*0.7,(i*37)%h-8,w,(i*37)%h+4);g.stroke();}});
+woodT.repeat.set(1.5,1.5);
+const riverT=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#2a7ab8';g.fillRect(0,0,w,h);
+  for(let i=0;i<90;i++){const y=(i*53)%h;
+    g.strokeStyle=i%3?'rgba(160,220,245,0.55)':'rgba(255,255,255,0.75)';
+    g.lineWidth=2+(i%3); g.beginPath();
+    for(let x=0;x<=w;x+=16) g.lineTo(x,y+Math.sin(x*0.05+i)*4);
+    g.stroke();}
+  for(let i=0;i<40;i++){g.fillStyle='rgba(255,255,255,0.5)';
+    g.beginPath();g.ellipse((i*97)%w,(i*61)%h,10+(i%4)*6,3,0,0,7);g.fill();}});
+riverT.repeat.set(2,5);
+const leafT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#3d5a31';g.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){const x=(i*47)%w,y=(i*89)%h;
+    g.fillStyle=['#2f4a27','#47663a','#557446','#3a5730','#647f4c'][i%5];
+    g.beginPath();g.ellipse(x,y,5+(i%4)*2,2.6,(i%9)*0.7,0,7);g.fill();}});
+leafT.repeat.set(3,3);
+const std=(c,r=0.7,m=0,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
+const M={
+  rock:std(0xffffff,0.97,0,{map:rockT,bumpMap:rockT,bumpScale:0.5,flatShading:true}),
+  rockDark:std(0xb99f88,0.97,0,{map:rockT,bumpMap:rockT,bumpScale:0.5,flatShading:true}),
+  grass:std(0xffffff,0.98,0,{map:grassT}),
+  wood:std(0xffffff,0.9,0,{map:woodT,bumpMap:woodT,bumpScale:0.25}),
+  woodDark:std(0x8a6238,0.92,0),
+  river:std(0x6fa8c8,0.35,0,{map:riverT,emissive:0x0d4a72,emissiveIntensity:0.22}),
+  leaf:std(0xd8e2cc,0.97,0,{map:leafT,bumpMap:leafT,bumpScale:0.35,flatShading:true}),
+  leaf2:std(0xb9c8a8,0.97,0,{map:leafT,bumpMap:leafT,bumpScale:0.35,flatShading:true}),
+  trunk:std(0x5a4230,0.98,0),
+  rope:std(0xc9a24e,0.95,0), ropeDark:std(0xa87f38,0.95,0),
+  steel:std(0xb8c4cc,0.35,0.85), steelDark:std(0x6a767e,0.45,0.8),
+  tower:std(0xd8dde2,0.6,0.25), towerRed:std(0xc23a30,0.55,0.2),
+  concrete:std(0xb8b2a6,0.95,0),
+  skin:std(0xe8b088,0.7,0), shirt:std(0xe8322a,0.75,0), pants:std(0x2a4a72,0.8,0),
+  hair:std(0x2a2018,0.9,0), shoe:std(0xf2f2f2,0.7,0),
+  red:std(0xe8322a,0.4,0.1,{emissive:0xa3120c,emissiveIntensity:0.8}),
+  orange:std(0xf2762a,0.4,0.1,{emissive:0x7a2e04,emissiveIntensity:0.7}),
+  green:std(0x3fae4a,0.45,0.1,{emissive:0x14661e,emissiveIntensity:0.7}),
+  blue:std(0x2a9fd8,0.4,0.1,{emissive:0x0d5a8a,emissiveIntensity:0.8}),
+  yellow:std(0xffc21c,0.4,0.1,{emissive:0x9a6a00,emissiveIntensity:0.6}),
+  white:std(0xffffff,0.8,0), cloud:std(0xf4f7fa,0.95,0),
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
+  const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=24){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,22,16),mat);
+  m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+const UP=V3(0,1,0), _d=new THREE.Vector3();
+function setTube(m,a,b,r){
+  _d.copy(b).sub(a); const len=Math.max(0.001,_d.length());
+  m.position.copy(a).addScaledVector(_d,0.5);
+  m.quaternion.setFromUnitVectors(UP,_d.normalize());
+  m.scale.set(r,len,r); m.visible=true; }
+function tubeMesh(mat,parent){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,12),mat);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function tubeBetween(a,b,r,mat,parent){ const m=tubeMesh(mat,parent); setTube(m,a,b,r); return m; }
+function arrowMesh(mat,parent){
+  const g=new THREE.Group(); parent.add(g);
+  const shaft=tubeMesh(mat,g);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(1,1,16),mat);
+  cone.castShadow=true; g.add(cone);
+  g.userData.set=(from,to,r)=>{
+    const d=to.clone().sub(from), len=d.length(), dir=d.clone().normalize();
+    const headLen=r*7, shaftEnd=to.clone().addScaledVector(dir,-headLen*0.8);
+    setTube(shaft,from,shaftEnd,r);
+    cone.position.copy(to).addScaledVector(dir,-headLen*0.4);
+    cone.quaternion.setFromUnitVectors(UP,dir);
+    cone.scale.set(r*2.6,headLen,r*2.6);
+  };
+  return g; }
+class Rope{
+  constructor(mat,parent,n=40){ this.segs=[];
+    for(let i=0;i<n;i++) this.segs.push(tubeMesh(mat,parent)); }
+  setMat(mat){ this.segs.forEach(s=>s.material=mat); }
+  update(points,r,visible=true){
+    const n=this.segs.length;
+    for(let i=0;i<n;i++){
+      const a=points[Math.floor(i/n*(points.length-1))];
+      const b=points[Math.floor((i+1)/n*(points.length-1))];
+      if(!visible){ this.segs[i].visible=false; continue; }
+      setTube(this.segs[i],a,b,r*(1+0.10*Math.sin(i*2.4))); } }
+}
+function curvePts(fn,n=49){ const pts=[]; for(let i=0;i<n;i++) pts.push(fn(i/(n-1))); return pts; }
+
+scene.add(new THREE.HemisphereLight(0xeaf6ff,0x6a7a52,0.95));
+const sun=new THREE.DirectionalLight(0xffe3b8,3.2);
+sun.position.set(8,12,7); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-9; sun.shadow.camera.right=9;
+sun.shadow.camera.top=10; sun.shadow.camera.bottom=-6; sun.shadow.bias=-0.0004;
+scene.add(sun);
+const fill=new THREE.PointLight(0xd8ecff,16,30,1.8); fill.position.set(-6,4,9); scene.add(fill);
+const focusLight=new THREE.PointLight(0xffffff,0,14,1.9); scene.add(focusLight);
+
+// ---------- gorge world (one place, one palette, whole video) ----------
+const SPAN=3.9, DECK_Y=2.55;
+// river far below + gorge floor
+const river=box(7.4,0.18,26,M.river,0,-2.15,-4); river.castShadow=false;
+box(9,0.3,30,M.rockDark,0,-3.1,-4).castShadow=false;
+// cliffs left/right with grass tops (support always visible)
+for(const sx of[-1,1]){
+  const cliff=box(5.6,5.6,15,M.rock,sx*(SPAN+2.55),-0.25,-1.5);
+  cliff.rotation.z=sx*0.045;
+  box(5.8,0.42,15.4,M.grass,sx*(SPAN+2.55),2.62,-1.5);
+  for(let i=0;i<7;i++){ // rock teeth on gorge wall
+    const tooth=new THREE.Mesh(new THREE.ConeGeometry(0.55+(i%3)*0.22,1.5+(i%4)*0.4,7),M.rockDark);
+    tooth.position.set(sx*(SPAN+0.15-(i%3)*0.3),0.9-(i%4)*0.85,-5.5+i*0.85);
+    tooth.rotation.z=sx*(1.9+(i%3)*0.25); tooth.castShadow=true; tooth.receiveShadow=true;
+    scene.add(tooth); }
+  for(let i=0;i<5;i++){ const s=sph(0.22+(i%3)*0.1,M.rockDark,
+      sx*(SPAN+0.8+i*0.85),2.9,2.6-(i%3)*1.7); s.scale.y=0.6; }
+}
+// distant mountains + sun ball
+for(const [x,y,z,r,h] of [[-13,0.5,-22,6,8],[0,0.8,-25,8,10],[13,0.5,-22,6.5,8.5],[-7,0.2,-19,4.5,6],[7.5,0.2,-19,5,6.5]]){
+  const mtn=new THREE.Mesh(new THREE.ConeGeometry(r,h,7),std(0x8fb0c4,0.95,0,{flatShading:true}));
+  mtn.position.set(x,y,z); scene.add(mtn);
+  const cap=new THREE.Mesh(new THREE.ConeGeometry(r*0.34,h*0.34,7),M.white);
+  cap.position.set(x,y+h*0.33,z); scene.add(cap); }
+const sunG=new THREE.Group(); sunG.position.set(4.6,6.4,-9); scene.add(sunG);
+sph(0.8,std(0xffb02e,0.5,0,{emissive:0xcc6600,emissiveIntensity:1.6}),0,0,0,sunG).castShadow=false;
+const sunRays=[];
+for(let i=0;i<8;i++){const a=i/8*Math.PI*2;
+  const ray=box(0.15,0.7,0.08,std(0xff8a1e,0.5,0,{emissive:0xaa4400,emissiveIntensity:1.1}),
+    Math.cos(a)*1.3,Math.sin(a)*1.3,0,sunG,0.05);
+  ray.rotation.z=a-Math.PI/2; ray.castShadow=false; sunRays.push(ray);}
+// trees on both cliff tops
+function canopyBlob(r,mat,x,y,z,parent){const geo=new THREE.IcosahedronGeometry(r,2);
+  const pos=geo.attributes.position;const seen=new Map();
+  for(let i=0;i<pos.count;i++){const vx=pos.getX(i),vy=pos.getY(i),vz=pos.getZ(i);
+    const key=vx.toFixed(3)+','+vy.toFixed(3)+','+vz.toFixed(3);
+    if(!seen.has(key)){const n=Math.sin(vx*23.7+vy*17.3+vz*29.1+x*11+z*7)*0.5+Math.sin(vx*7.1-vz*13.7)*0.5;
+      seen.set(key,1+n*0.16);}
+    const k=seen.get(key);pos.setXYZ(i,vx*k,vy*k,vz*k);}
+  geo.computeVertexNormals();
+  const m=new THREE.Mesh(geo,mat);
+  m.position.set(x,y,z);m.scale.set(1.15,0.82,1);m.rotation.set(x*2,z*3,y);
+  m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+const trees=[];
+for(const [x,z,sc] of [[-5.6,-2.6,1.15],[-6.8,-0.6,0.95],[5.7,-2.8,1.1],[6.9,-0.8,0.9],[-5.4,-4.2,0.8],[5.5,-4.4,0.85]]){
+  const g=new THREE.Group(); g.position.set(x,2.8,z); g.scale.setScalar(sc); g.rotation.y=x;
+  cyl(0.09,0.20,1.9,M.trunk,0,0.95,0,g,10);
+  tubeBetween(V3(0,1.2,0),V3(0.7,2.2,0.2),0.06,M.trunk,g);
+  tubeBetween(V3(0,1.5,0),V3(-0.6,2.4,-0.15),0.05,M.trunk,g);
+  canopyBlob(0.92,M.leaf,0,2.8,0,g); canopyBlob(0.62,M.leaf2,0.72,2.45,0.25,g);
+  canopyBlob(0.58,M.leaf2,-0.68,2.5,-0.2,g); canopyBlob(0.52,M.leaf,0.15,3.3,-0.25,g);
+  scene.add(g); trees.push(g);}
+// anchor posts + concrete anchor blocks (planted from frame one)
+const anchorBlocks=[];
+for(const sx of[-1,1]) for(const zz of[-0.75,0,0.75]){
+  const post=cyl(0.11,0.14,1.15,M.woodDark,sx*SPAN,3.15,zz,scene,12);
+  post.rotation.z=sx*0.10;
+  const blk=box(0.85,0.62,0.8,M.concrete,sx*(SPAN+0.55),2.95,zz,scene,0.05);
+  anchorBlocks.push(blk);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.16,0.035,10,22),M.steelDark);
+  ring.position.set(sx*(SPAN+0.18),3.35,zz); ring.rotation.y=Math.PI/2;
+  ring.castShadow=true; scene.add(ring); }
+// birds + clouds + foreground leaves
+const birds=[];
+for(let i=0;i<3;i++){const b=new THREE.Group();
+  const wm=std(0x33404d,0.8,0);
+  const w1=box(0.42,0.03,0.13,wm,-0.21,0,0,b); const w2=box(0.42,0.03,0.13,wm,0.21,0,0,b);
+  w1.castShadow=w2.castShadow=false; b.userData={w1,w2,off:i*7.3,y:7.2+i*0.5};
+  scene.add(b); birds.push(b);}
+const clouds=[];
+for(let i=0;i<4;i++){const g=new THREE.Group();g.position.set(-13+i*8,8.6+(i%2)*0.9,-10);
+  sph(0.9,M.cloud,0,0,0,g).scale.y=0.55;sph(0.66,M.cloud,0.9,-0.08,0,g).scale.y=0.5;
+  sph(0.6,M.cloud,-0.85,-0.1,0,g).scale.y=0.5;scene.add(g);clouds.push(g);}
+const fgLeaves=[];
+for(const sx of[-1,1]) for(let i=0;i<5;i++){
+  const lf=sph(0.34,i%2?M.leaf:M.leaf2,sx*(4.6+(i%3)*0.6),-1.6+(i%2)*0.3,4.8+(i%3)*0.35);
+  lf.scale.set(1.3,0.45,0.8); lf.rotation.y=sx*i; fgLeaves.push(lf);}
+// falling leaves + wind streaks
+const fallLeaves=[];
+for(let i=0;i<12;i++){const lf=sph(0.07,M.green,0,0,0);
+  lf.scale.set(1.3,0.3,0.8); lf.castShadow=false;
+  lf.userData={x:-5+(i*0.91)%10,ph:(i%6)/6,sp:0.13+(i%4)*0.03};
+  fallLeaves.push(lf);}
+const windStreaks=[];
+for(let i=0;i<8;i++){const st=box(0.95,0.045,0.045,
+    std(0xd8f4ff,0.4,0,{transparent:true,opacity:0.7,emissive:0x7ab8d8,emissiveIntensity:0.6}),0,0,0,scene,0.02);
+  st.castShadow=false; st.userData={y:2.6+i*0.36,z:1.15+(i%3)*0.3,ph:i*1.37,sp:3.0+(i%3)*0.6};
+  windStreaks.push(st);}
+
+// ---------- bridge assembly (one rope design, consistency lock) ----------
+const bridgeG=new THREE.Group(); scene.add(bridgeG);
+const singleRope=new Rope(M.rope,bridgeG,44);
+const deckRopes=[new Rope(M.rope,bridgeG,44),new Rope(M.rope,bridgeG,44)];
+const handRopes=[new Rope(M.ropeDark,bridgeG,44),new Rope(M.ropeDark,bridgeG,44)];
+const mainCables=[new Rope(M.rope,bridgeG,52),new Rope(M.rope,bridgeG,52)];
+const steelWires=[];
+for(let s=0;s<2;s++) for(let k=0;k<4;k++) steelWires.push(new Rope(M.steel,bridgeG,40));
+// fray fibres at centre of single rope (hook danger)
+const fray=[];
+for(let i=0;i<9;i++){const f=tubeMesh(M.ropeDark,bridgeG);
+  f.userData={a:i/9*Math.PI*2,ph:i*1.7}; fray.push(f);}
+// deck boards
+const boards=[];
+for(let i=0;i<19;i++){
+  const b=box(0.34,0.09,1.42,M.wood,0,0,0,bridgeG,0.02);
+  b.userData={x:-3.6+i*0.4}; boards.push(b); }
+// hand-rope vertical ties + hangers
+const ties=[],hangers=[];
+for(let i=0;i<13;i++){ ties.push(tubeMesh(M.ropeDark,bridgeG)); ties.push(tubeMesh(M.ropeDark,bridgeG)); }
+for(let i=0;i<15;i++){ hangers.push(tubeMesh(M.steelDark,bridgeG)); hangers.push(tubeMesh(M.steelDark,bridgeG)); }
+// towers (rise at tower beat, feet on cliff tops)
+const towerGs=[];
+for(const sx of[-1,1]){
+  const g=new THREE.Group(); g.position.set(sx*2.85,2.8,0); bridgeG.add(g);
+  for(const zz of[-0.75,0.75]){
+    box(0.34,2.9,0.34,M.tower,0,1.45,zz,g,0.04);
+    box(0.42,0.3,0.42,M.towerRed,0,2.98,zz,g,0.04);      // saddle cap
+    box(0.55,0.35,0.55,M.concrete,0,0.12,zz,g,0.04); }   // foot block
+  box(0.26,0.3,1.85,M.tower,0,2.55,0,g,0.03);
+  box(0.26,0.3,1.85,M.tower,0,1.25,0,g,0.03);
+  tubeBetween(V3(0,0.35,-0.75),V3(0,2.4,0.75),0.07,M.steelDark,g);
+  tubeBetween(V3(0,0.35,0.75),V3(0,2.4,-0.75),0.07,M.steelDark,g);
+  towerGs.push(g); }
+// stiffening truss sides (wind beat)
+const truss=[];
+for(let i=0;i<18;i++){ truss.push(tubeMesh(M.steelDark,bridgeG)); truss.push(tubeMesh(M.steelDark,bridgeG)); }
+const trussRails=[new Rope(M.steelDark,bridgeG,36),new Rope(M.steelDark,bridgeG,36)];
+// force arrows
+const tensionArrows=[arrowMesh(M.red,scene),arrowMesh(M.red,scene)];
+const loadArrows=[];
+for(let i=0;i<6;i++) loadArrows.push(arrowMesh(M.green,scene));
+const sideArrows=[arrowMesh(M.orange,scene),arrowMesh(M.orange,scene),
+                  arrowMesh(M.orange,scene),arrowMesh(M.orange,scene)];
+const downArrows=[arrowMesh(M.blue,scene),arrowMesh(M.blue,scene)];
+const anchorArrows=[arrowMesh(M.red,scene),arrowMesh(M.red,scene)];
+const weightArrow=arrowMesh(M.red,scene);
+// sparkles for hero/payoff
+const sparkles=[];
+for(let i=0;i<12;i++){const s=sph(0.06,M.yellow,0,0,0,scene); s.castShadow=false;
+  s.userData={a:i/12*Math.PI*2,ph:i/12}; sparkles.push(s);}
+
+// ---------- the man (one design every frame) ----------
+const manG=new THREE.Group(); scene.add(manG);
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.21,0.42,6,14),M.shirt);
+torso.castShadow=true; manG.add(torso);
+const head=sph(0.21,M.skin,0,0,0,manG);
+const hairCap=sph(0.215,M.hair,0,0.05,-0.02,manG); hairCap.scale.set(1,0.78,1);
+const eyeL=sph(0.028,std(0x1a1410,0.5,0),-0.075,0.02,0.195,manG);
+const eyeR=sph(0.028,std(0x1a1410,0.5,0),0.075,0.02,0.195,manG);
+eyeL.castShadow=eyeR.castShadow=false;
+const armL=tubeMesh(M.shirt,manG), armR=tubeMesh(M.shirt,manG);
+const foreL=tubeMesh(M.skin,manG), foreR=tubeMesh(M.skin,manG);
+const legL=tubeMesh(M.pants,manG), legR=tubeMesh(M.pants,manG);
+const shinL=tubeMesh(M.pants,manG), shinR=tubeMesh(M.pants,manG);
+const handL=sph(0.075,M.skin,0,0,0,manG), handR=sph(0.075,M.skin,0,0,0,manG);
+const shoeL=box(0.13,0.08,0.30,M.shoe,0,0,0,manG,0.03);
+const shoeR=box(0.13,0.08,0.30,M.shoe,0,0,0,manG,0.03);
+const belt=cyl(0.225,0.225,0.10,M.woodDark,0,0,0,manG,18);
+
+// ---------- state from time ----------
+function sagAt(t){ // visual sag depth of single/deck rope (units)
+  let s=0.85;
+  s=lerp(s,0.16,sstep(T.straight-0.3,T.anchors,t));        // pulled straight: danger
+  s=lerp(s,1.18,sstep(T.sag-0.2,T.cuts,t));                // let it sag
+  s=lerp(s,1.02,sstep(T.boards,T.feet,t));                 // boards share load
+  s=lerp(s,0.88,sstep(T.hand,T.shared,t));                 // hand ropes
+  s=lerp(s,0.14,sstep(T.cables,T.level,t));                // towers: deck level
+  return s;
+}
+function counterAt(t){ // scenario model: 20 m span, point load H=WL/4S
+  let sag=1.2, pull=4.2;
+  sag=lerp(sag,0.5,sstep(T.straight-0.3,T.anchors,t)); pull=lerp(pull,10.0,sstep(T.straight-0.3,T.many,t));
+  sag=lerp(sag,2.0,sstep(T.sag-0.2,T.cuts,t));         pull=lerp(pull,2.5,sstep(T.sag-0.2,T.cuts,t));
+  sag=lerp(sag,1.7,sstep(T.boards,T.feet,t));          pull=lerp(pull,1.4,sstep(T.boards,T.feet,t));
+  sag=lerp(sag,1.5,sstep(T.hand,T.shared,t));          pull=lerp(pull,1.2,sstep(T.hand,T.shared,t));
+  sag=lerp(sag,0.3,sstep(T.cables,T.level,t));         pull=lerp(pull,0.9,sstep(T.cables,T.level,t));
+  pull=lerp(pull,0.8,sstep(T.push,T.down,t));
+  pull=lerp(pull,0.7,sstep(T.steel,T.cable,t));
+  pull=lerp(pull,0.95,sstep(T.wind,T.sways,t));        // wind gust spike
+  pull=lerp(pull,0.7,sstep(T.sways,T.twisting,t));
+  return{sag,pull};
+}
+const POSE={
+ HOOK:{p:V3(1.4,3.4,11.2),l:V3(0,2.25,0)},
+ STRAIGHT:{p:V3(-3.4,3.9,14.6),l:V3(0,2.6,0)},
+ SAG:{p:V3(3.2,3.2,14.2),l:V3(0,2.0,0)},
+ BOARDS:{p:V3(-3.0,4.3,13.6),l:V3(0,2.15,0)},
+ HAND:{p:V3(3.4,3.8,13.8),l:V3(0.1,2.5,0)},
+ TOWERS:{p:V3(-3.6,4.6,15.4),l:V3(0,3.0,0)},
+ LOAD:{p:V3(3.0,4.0,14.4),l:V3(0.2,2.9,0)},
+ ANCHOR:{p:V3(-4.4,3.6,14.8),l:V3(-0.6,2.8,0)},
+ STEEL:{p:V3(2.8,4.2,13.4),l:V3(0.3,3.1,0)},
+ WIND:{p:V3(-3.2,3.8,14.8),l:V3(0,2.8,0)},
+ HERO:{p:V3(1.8,4.0,13.2),l:V3(0,3.0,0)},
+ PAYOFF:{p:V3(-2.4,4.2,15.8),l:V3(0,2.8,0)},
+};
+const CUES=[
+ {t:0,pose:'HOOK',name:'hook'},
+ {t:T.straight-0.8,pose:'STRAIGHT',name:'straight'},
+ {t:T.sag-0.7,pose:'SAG',name:'sag'},
+ {t:T.second-0.7,pose:'BOARDS',name:'boards'},
+ {t:T.hand-0.7,pose:'HAND',name:'hand'},
+ {t:T.cables-0.7,pose:'TOWERS',name:'towers'},
+ {t:T.climbs-0.7,pose:'LOAD',name:'load'},
+ {t:T.push-0.7,pose:'ANCHOR',name:'anchor'},
+ {t:T.frayed-0.7,pose:'STEEL',name:'steel'},
+ {t:T.stiffen-0.7,pose:'WIND',name:'wind'},
+ {t:T.longest-0.7,pose:'HERO',name:'hero'},
+ {t:T.share-0.7,pose:'PAYOFF',name:'payoff'},
+];
+window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
+/* Camera never still: fast reframing to named object by its spoken word,
+   then slow push/orbit drift through the explaining beat. */
+const DRIFT={
+ HOOK:{d0:0.95,d1:1.04,orb:-4.0,dy:0.25,lx:0.00,ly:0.15},
+ STRAIGHT:{d0:1.05,d1:0.97,orb:3.5,dy:0.10,lx:0.15,ly:0.05},
+ SAG:{d0:1.05,d1:0.96,orb:-4.5,dy:-0.15,lx:0.00,ly:-0.10},
+ BOARDS:{d0:1.05,d1:0.97,orb:4.0,dy:-0.18,lx:0.00,ly:-0.12},
+ HAND:{d0:1.05,d1:0.96,orb:-4.0,dy:0.05,lx:0.10,ly:0.05},
+ TOWERS:{d0:1.04,d1:0.98,orb:4.0,dy:0.30,lx:0.00,ly:0.22},
+ LOAD:{d0:1.05,d1:0.96,orb:-4.5,dy:0.18,lx:0.00,ly:0.12},
+ ANCHOR:{d0:1.05,d1:0.97,orb:4.0,dy:-0.08,lx:-0.20,ly:-0.05},
+ STEEL:{d0:1.06,d1:0.94,orb:-4.0,dy:0.12,lx:0.10,ly:0.08},
+ WIND:{d0:1.04,d1:1.01,orb:5.0,dy:0.10,lx:0.00,ly:0.05},
+ HERO:{d0:1.07,d1:0.93,orb:3.0,dy:0.15,lx:0.00,ly:0.10},
+ PAYOFF:{d0:0.97,d1:1.09,orb:5.0,dy:0.35,lx:0.00,ly:0.12},
+};
+function camState(poseName,u){
+  const pose=POSE[poseName],dr=DRIFT[poseName];
+  const e=0.65*u+0.35*smoother(u);
+  const l=pose.l.clone(); l.x+=dr.lx*e; l.y+=dr.ly*e;
+  const off=pose.p.clone().sub(pose.l);
+  off.multiplyScalar(lerp(dr.d0,dr.d1,e));
+  off.applyAxisAngle(UP,dr.orb*e*Math.PI/180);
+  const p=l.clone().add(off); p.y+=dr.dy*e;
+  return{p,l};
+}
+function camAt(t){
+  let i=0;for(let j=0;j<CUES.length;j++)if(t>=CUES[j].t)i=j;
+  const t0=CUES[i].t, nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
+  const trans=i===0?0:0.55;
+  let p,l;
+  if(trans>0&&t<t0+trans){
+    const a=camState(CUES[i-1].pose,1),b=camState(CUES[i].pose,0);
+    const e=smoother((t-t0)/trans);
+    p=a.p.lerp(b.p,e); l=a.l.lerp(b.l,e);
+    p.y+=Math.sin(e*Math.PI)*0.10;
+  }else{
+    const u=clamp01((t-t0-trans)/Math.max(0.2,nextT-t0-trans));
+    ({p,l}=camState(CUES[i].pose,u));
+  }
+  const pulse=Math.exp(-Math.max(0,t-t0-trans*0.8)*4.5);
+  return{p,l,f:44,pulse,target:POSE[CUES[i].pose].l,roll:Math.sin(t*0.5)*0.003};
+}
+function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
+let curCounter={sag:1.2,pull:4.2};
+function update(t){
+  const c=camAt(t);camera.position.copy(c.p);camera.lookAt(c.l);camera.rotateZ(c.roll||0);
+  focusLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.6);
+  focusLight.intensity=c.pulse*8;
+  camera.fov=c.f;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+  window.__pulse=c.pulse;
+  curCounter=counterAt(t);
+  const sag=sagAt(t);
+  const boardsU=sstep(T.second,T.boards,t);
+  const handU=sstep(T.hand,T.beside,t);
+  const towerU=sstep(T.cables,T.towers,t);
+  const steelU=sstep(T.steel,T.cable,t);
+  const stiffU=sstep(T.stiffen,T.wind,t);
+  const windU=sstep(T.wind-0.3,T.sways,t)*(1-sstep(T.twisting,LE(9)+0.4,t)*0.4)
+             +sstep(T.learned,T.hang,t)*0.25;
+  // wind sway: whole bridge shifts sideways, twist dies when stiffened
+  const sway=Math.sin(t*1.9)*0.10*clamp01(windU)*(1-stiffU*0.55);
+  const twist=Math.sin(t*2.6)*0.05*clamp01(windU)*(1-stiffU*0.9);
+  bridgeG.position.z=sway;
+  bridgeG.rotation.x=twist*0.35;
+  const anchorY=3.35;
+  const ropeY=(x,s)=>anchorY-s*(1-Math.pow(x/SPAN,2));
+  const deckYAt=x=>DECK_Y-(sag*0.82)*(1-Math.pow(x/SPAN,2))
+                   -0.10*Math.exp(-Math.pow(x/1.1,2))*boardsU; // boards dip under man
+  // single rope (hook -> boards), fades as deck takes over
+  const singleU=1-sstep(T.second,T.floor,t);
+  singleRope.update(curvePts(u=>{const x=lerp(-SPAN,SPAN,u);
+    return V3(x,ropeY(x,sag)+Math.sin(t*7+u*9)*0.012*(1+ (sag<0.3?2.2:0)),0);}),
+    0.055,singleU>0.03);
+  // fray fibres snapping at centre
+  const frayU=(1-sstep(T.sag,T.cuts,t))*(0.6+0.4*sstep(T.kill-0.6,T.kill,t));
+  fray.forEach((f,i)=>{
+    const a=f.userData.a, wob=Math.sin(t*11+f.userData.ph)*0.05;
+    const base=V3(Math.cos(a)*0.05,ropeY(0,sag),Math.sin(a)*0.05);
+    const tip=V3(Math.cos(a)*(0.16+wob),ropeY(0,sag)-0.20-Math.abs(Math.sin(a))*0.10,
+                 Math.sin(a)*(0.16+wob));
+    if(frayU>0.05) setTube(f,base,tip,0.016); else f.visible=false; });
+  // deck ropes + boards
+  deckRopes.forEach((r,si)=>{
+    const zz=si?0.55:-0.55;
+    r.update(curvePts(u=>{const x=lerp(-SPAN,SPAN,u);
+      return V3(x,deckYAt(x)-0.02,zz);}),0.045,boardsU>0.03); });
+  boards.forEach((b,i)=>{
+    const x=b.userData.x, u=clamp01(boardsU*1.25-Math.abs(x)/SPAN*0.25);
+    b.visible=u>0.03;
+    const y=lerp(deckYAt(x)-1.1,deckYAt(x)+0.05,smoother(u));
+    b.position.set(x,y,0);
+    b.rotation.z=Math.atan2(deckYAt(x+0.2)-deckYAt(x-0.2),0.4)*(1-towerU*0.85);
+    b.scale.setScalar(0.6+0.4*u); });
+  // hand ropes + ties
+  handRopes.forEach((r,si)=>{
+    const zz=si?0.62:-0.62;
+    r.update(curvePts(u=>{const x=lerp(-SPAN,SPAN,u);
+      const y=lerp(deckYAt(x)+0.15,deckYAt(x)+1.02,handU);
+      return V3(x,y,zz);}),0.038,handU>0.03); });
+  ties.forEach((tie,i)=>{
+    const si=i%2, x=-3.3+Math.floor(i/2)*0.55, zz=si?0.62:-0.62;
+    if(handU>0.05&&towerU<0.85)
+      setTube(tie,V3(x,deckYAt(x)+0.05,zz*0.9),V3(x,deckYAt(x)+1.0*handU,zz),0.020);
+    else tie.visible=false; });
+  // towers rise, feet planted on cliff tops
+  towerGs.forEach(g=>{
+    g.visible=towerU>0.02;
+    g.scale.y=Math.max(0.02,smoother(towerU));
+    g.position.y=2.8; });
+  // main cables: hand-rope curve lifts over towers into suspension curve
+  const cableYAt=(x)=>{
+    const handY=deckYAt(x)+1.02;
+    const ax=Math.abs(x);
+    let suspY;
+    if(ax<=2.85) suspY=3.62+ (5.78-3.62)*Math.pow(ax/2.85,2);       // parabola to saddles
+    else suspY=lerp(5.78,3.35,(ax-2.85)/(SPAN-2.85));               // backstay to anchor
+    return lerp(handY,suspY,smoother(towerU));
+  };
+  mainCables.forEach((r,si)=>{
+    const zz=si?0.75:-0.75;
+    r.setMat(steelU>0.5?M.steel:M.rope);
+    r.update(curvePts(u=>{const x=lerp(-SPAN,SPAN,u);
+      return V3(x,cableYAt(x),zz);},57),lerp(0.042,0.075,steelU),handU>0.03); });
+  // bundled steel wires spiralling around main cables
+  steelWires.forEach((r,i)=>{
+    const si=Math.floor(i/4), k=i%4, zz=si?0.75:-0.75;
+    r.update(curvePts(u=>{const x=lerp(-SPAN,SPAN,u);
+      const ph=u*46+k*Math.PI/2;
+      return V3(x,cableYAt(x)+Math.cos(ph)*0.085,zz+Math.sin(ph)*0.085);},57),
+      0.020,steelU>0.25); });
+  // hangers deck -> cable
+  hangers.forEach((h,i)=>{
+    const si=i%2, x=-3.15+Math.floor(i/2)*0.45, zz=si?0.72:-0.72;
+    if(towerU>0.35) setTube(h,V3(x,deckYAt(x)+0.05,zz*0.82),V3(x,cableYAt(x),zz),0.020);
+    else h.visible=false; });
+  // stiffening truss
+  trussRails.forEach((r,si)=>{
+    const zz=si?0.72:-0.72;
+    r.update(curvePts(u=>{const x=lerp(-3.6,3.6,u);
+      return V3(x,deckYAt(x)-0.52,zz);}),0.035,stiffU>0.05); });
+  truss.forEach((tr,i)=>{
+    const si=i%2, x=-3.6+Math.floor(i/2)*0.4, zz=si?0.72:-0.72;
+    if(stiffU>0.05){
+      const top=V3(x,deckYAt(x)+0.02,zz), bot=V3(x+0.4,deckYAt(x+0.4)-0.52,zz);
+      setTube(tr,Math.floor(i/2)%2?bot:top,Math.floor(i/2)%2?top:bot,0.026);
+    } else tr.visible=false; });
+  // ----- man: hanging -> standing -> walking (one design) -----
+  const standU=sstep(T.boards,T.feet,t);
+  const walkU=sstep(T.step,T.shared,t)*0.5+sstep(T.learned,T.hang,t)*0.5;
+  const manX=Math.sin(walkU*Math.PI*2)*0.55*(t<T.cables?1:0.35)
+             +sstep(T.share,T.learned,t)*0.9;
+  const deckHere=deckYAt(manX)+0.10;
+  const hangY=ropeY(0,sag);
+  const hipY=lerp(hangY-0.95,deckHere+0.92,smoother(standU));
+  const bob=standU>0.9?Math.abs(Math.sin(t*5.2))*0.045*clamp01(walkU+0.15):Math.sin(t*2.1)*0.03;
+  const hip=V3(manX,hipY+bob,sway);
+  const shoulderY=hip.y+0.58;
+  torso.position.set(hip.x,hip.y+0.30,hip.z);
+  torso.rotation.z=lerp(Math.sin(t*2.3)*0.10,Math.sin(t*5.2)*0.05,standU);
+  belt.position.set(hip.x,hip.y+0.06,hip.z);
+  head.position.set(hip.x+torso.rotation.z*-0.3,shoulderY+0.34,hip.z);
+  hairCap.position.copy(head.position).add(V3(0,0.05,-0.02));
+  eyeL.position.copy(head.position).add(V3(-0.075,0.02,0.195));
+  eyeR.position.copy(head.position).add(V3(0.075,0.02,0.195));
+  const gripY=lerp(hangY+0.02,deckYAt(manX)+1.02,smoother(standU));
+  const waveU=sstep(T.share,T.learned,t);
+  for(const side of[-1,1]){
+    const sh=V3(hip.x+side*0.24,shoulderY,hip.z);
+    let hand;
+    if(side>0&&waveU>0.05) hand=V3(hip.x+0.55,shoulderY+0.72+Math.sin(t*7)*0.10,hip.z+0.1);
+    else hand=V3(hip.x+side*0.30,gripY,hip.z+side*0.60*standU);
+    const elbow=sh.clone().lerp(hand,0.5).add(V3(side*0.13,-0.10,0.05));
+    setTube(side<0?armL:armR,sh,elbow,0.075);
+    setTube(side<0?foreL:foreR,elbow,hand,0.060);
+    (side<0?handL:handR).position.copy(hand);
+    const stepPh=Math.sin(t*5.2+(side<0?0:Math.PI));
+    const footHang=V3(hip.x+side*0.20,hip.y-0.92+Math.sin(t*2.7+side)*0.08,hip.z+0.12);
+    const footStand=V3(hip.x+side*0.16+stepPh*0.17*clamp01(walkU+0.2),
+                       deckHere+0.04+Math.max(0,stepPh)*0.09*clamp01(walkU+0.2),hip.z+side*0.10);
+    const foot=footHang.lerp(footStand,smoother(standU));
+    const knee=hip.clone().add(V3(side*0.17,-0.45,0.14)).lerp(
+      V3(foot.x,hip.y-0.45,foot.z+0.10),standU);
+    setTube(side<0?legL:legR,V3(hip.x+side*0.13,hip.y,hip.z),knee,0.095);
+    setTube(side<0?shinL:shinR,knee,foot,0.075);
+    const shoe=side<0?shoeL:shoeR;
+    shoe.position.copy(foot).add(V3(0.03,-0.02,0.05));
+    shoe.rotation.z=lerp(0.5,0,standU); }
+  // ----- force arrows (only on their narration beat) -----
+  const straightU=sstep(T.straight,T.anchors,t)*(1-sstep(T.sag,T.cuts,t));
+  tensionArrows.forEach((a,i)=>{
+    const sx=i?1:-1;
+    a.visible=straightU>0.05;
+    if(a.visible) a.userData.set(V3(sx*1.5,ropeY(sx*1.5,sag)+0.35,0.35),
+      V3(sx*3.55,anchorY+0.25,0.35),0.055*(0.7+straightU*0.7)); });
+  weightArrow.visible=t<T.boards;
+  if(weightArrow.visible) weightArrow.userData.set(
+    V3(manX+0.55,hip.y+0.5,0.4),V3(manX+0.55,hip.y-0.55,0.4),0.06);
+  const loadU=sstep(T.climbs,T.hangers,t)*(1-sstep(T.push,T.down,t));
+  loadArrows.forEach((a,i)=>{
+    const x=-2.25+i*0.9;
+    a.visible=loadU>0.05;
+    if(a.visible){ const u=((t*0.9+i*0.17)%1);
+      const y0=lerp(deckYAt(x)+0.25,cableYAt(x)-0.35,u);
+      a.userData.set(V3(x,y0,0.95),V3(x,y0+0.55,0.95),0.045); } });
+  const sideU=sstep(T.sideways,T.tension,t)*(1-sstep(T.push,T.down,t));
+  sideArrows.forEach((a,i)=>{
+    const sx=i%2?1:-1, zz=i<2?0.95:-0.95;
+    a.visible=sideU>0.05;
+    if(a.visible){ const x0=sx*(0.7+((t*1.4+i*0.4)%1.6));
+      a.userData.set(V3(x0,cableYAt(x0)+0.30,zz),
+        V3(x0+sx*0.85,cableYAt(x0+sx*0.85)+0.30,zz),0.05); } });
+  const downU=sstep(T.push,T.down,t)*(1-sstep(T.frayed,T.steel,t));
+  downArrows.forEach((a,i)=>{
+    const sx=i?1:-1;
+    a.visible=downU>0.05;
+    if(a.visible) a.userData.set(V3(sx*2.85,5.45,1.15),V3(sx*2.85,3.15,1.15),0.07); });
+  const anchU=sstep(T.refuse-0.6,T.refuse,t)*(1-sstep(T.frayed,T.steel,t));
+  anchorArrows.forEach((a,i)=>{
+    const sx=i?1:-1;
+    a.visible=anchU>0.05;
+    if(a.visible) a.userData.set(V3(sx*3.35,3.75,0.95),V3(sx*4.35,3.55,0.95),0.06); });
+  // sparkles hero + payoff
+  const sparkU=sstep(T.two,T.metres,t)*(1-sstep(T.share,T.learned,t))
+              +sstep(T.learned,T.hang,t);
+  sparkles.forEach(s=>{
+    const u=(t*0.45+s.userData.ph)%1;
+    s.position.set(Math.cos(s.userData.a)*2.6,3.1+u*1.7,Math.sin(s.userData.a)*1.1+0.4);
+    s.scale.setScalar(Math.max(0.001,Math.sin(Math.PI*u)*clamp01(sparkU)));
+    s.visible=sparkU>0.05; });
+  // background life
+  riverT.offset.y=(t*0.055)%1;
+  clouds.forEach((m,i)=>{let x=-15+i*8+((t*0.32)%34);if(x>19)x-=34;m.position.x=x;});
+  trees.forEach((tr,i)=>{tr.rotation.z=Math.sin(t*0.7+i*1.7)*0.010*(1+clamp01(windU)*1.6);});
+  fgLeaves.forEach((lf,i)=>{lf.rotation.z=Math.sin(t*1.6+i*2.1)*0.06;});
+  birds.forEach(b=>{const u=((t*0.55+b.userData.off)%36);
+    b.position.set(-16+u,b.userData.y+Math.sin(t*1.3+b.userData.off)*0.22,-7.5);
+    const flap=Math.sin(t*9+b.userData.off)*0.55;
+    b.userData.w1.rotation.z=flap; b.userData.w2.rotation.z=-flap;});
+  sunRays.forEach((r,i)=>{const sc=1+0.10*Math.sin(t*2.4+i*0.9);r.scale.set(1,sc,1);});
+  sunG.rotation.z=t*0.03;
+  fallLeaves.forEach(lf=>{
+    const u=(t*lf.userData.sp+lf.userData.ph)%1;
+    lf.position.set(lf.userData.x+Math.sin(t*1.4+lf.userData.ph*9)*0.5+u*(1.6+clamp01(windU)*2.5),
+      6.2-u*7.5,2.2+((lf.userData.ph*7)%1.6));
+    lf.rotation.set(t*1.7+lf.userData.ph*9,t*1.1,0); });
+  const windVis=clamp01(windU);
+  windStreaks.forEach(st=>{
+    const u=((t*st.userData.sp+st.userData.ph)%11);
+    st.position.set(-5.5+u,st.userData.y+Math.sin(t*3+st.userData.ph)*0.10,st.userData.z);
+    st.material.opacity=0.70*windVis*Math.sin(Math.PI*clamp01(u/11));
+    st.visible=windVis>0.04; });
+}
+const LABELS=[
+ {txt:'TENSION 10x',t0:T.many,t1:LE(1)+0.6,at:()=>V3(2.9,3.5,0.4),dx:0.02,dy:-0.04,big:true,red:true},
+ {txt:'SAG SAVES YOU',t0:T.cuts,t1:LE(2)+0.6,at:()=>V3(0,1.85,0.4),dx:0.20,dy:-0.06,big:true},
+ {txt:'HANGERS',t0:T.hangers,t1:LE(6)+0.5,at:()=>V3(1.35,3.6,0.8),dx:0.08,dy:-0.03},
+ {txt:'COMPRESSION',t0:T.down,t1:T.refuse+0.4,at:()=>V3(2.85,4.3,0.9),dx:0.02,dy:-0.03,big:true},
+ {txt:'STEEL CABLE',t0:T.cable-0.4,t1:LE(8)+0.6,at:()=>V3(1.7,4.35,0.8),dx:0.04,dy:-0.04,big:true},
+ {txt:'2,023 M',t0:T.two,t1:LE(10)+1.0,at:()=>V3(0,4.15,0.5),dx:0,dy:-0.10,huge:true},
+];
+function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
+  let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
+  const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
+  const nxt=SEQ.find(s=>s.li===li+1);
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
+  const said=inLine.filter(s=>s.t0-0.05<=t);
+  return[li,said.length?said.at(-1).k:-1,true]; }
+function drawCounter(t){
+  const danger=curCounter.pull>5;
+  const rows=[['SAG',curCounter.sag.toFixed(1)+' M'],
+              ['PULL / ROPE',curCounter.pull.toFixed(1)+'x YOU']];
+  const pw=W*0.52, ph=H*0.052*rows.length+H*0.018;
+  const px=W*0.045, py=H*0.845-ph/2;
+  octx.save();
+  octx.fillStyle='rgba(10,16,24,0.86)';
+  octx.beginPath(); octx.roundRect(px,py,pw,ph,H*0.018); octx.fill();
+  octx.strokeStyle=danger?'#e8322a':'rgba(140,220,245,0.9)';
+  octx.lineWidth=Math.max(2,H*0.002); octx.stroke();
+  octx.textBaseline='middle';
+  rows.forEach((row,i)=>{
+    const y=py+H*0.009+H*0.052*(i+0.5);
+    octx.font=`700 ${Math.round(H*0.019)}px Montserrat,"Segoe UI",sans-serif`;
+    octx.fillStyle=danger&&i===1?'#ff8a80':'#9fd8ef';
+    octx.textAlign='left';
+    octx.fillText(row[0],px+W*0.035,y);
+    octx.font=`${Math.round(H*0.034)}px Anton,"Arial Narrow",sans-serif`;
+    octx.fillStyle=danger&&i===1?'#ff5a4a':'#fff'; octx.textAlign='right';
+    octx.fillText(row[1],px+pw-W*0.035,y);
+  });
+  octx.restore(); octx.textAlign='left';
+}
+function drawOverlay(t){
+  for(const L of LABELS){
+    const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
+    const [ax,ay]=project(L.at());
+    const s=Math.round(H*(L.huge?0.062:L.big?0.036:0.027));
+    octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
+    const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
+    let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;
+    px=Math.max(10,Math.min(W-pw-10,px)); py=Math.max(H*0.205,Math.min(H-ph-H*0.03,py));
+    octx.globalAlpha=a;
+    octx.strokeStyle='rgba(255,255,255,0.75)'; octx.lineWidth=Math.max(2,H*0.0016);
+    octx.beginPath(); octx.moveTo(ax,ay); octx.lineTo(px+pw/2,py+ph/2); octx.stroke();
+    octx.fillStyle='#fff'; octx.beginPath(); octx.arc(ax,ay,Math.max(3,H*0.0035),0,7); octx.fill();
+    octx.fillStyle=L.huge?'rgba(8,44,72,0.92)':L.red?'rgba(72,10,8,0.90)':'rgba(10,16,24,0.84)';
+    octx.beginPath(); octx.roundRect(px,py,pw,ph,ph/2); octx.fill();
+    octx.strokeStyle=L.huge?'#2a9fd8':L.red?'#e8322a':'rgba(140,220,245,0.9)';
+    octx.lineWidth=Math.max(2,H*(L.huge?0.0026:0.0018)); octx.stroke();
+    octx.fillStyle='#fff'; octx.textBaseline='middle'; octx.textAlign='center';
+    octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
+    octx.globalAlpha=1;
+  }
+  drawCounter(t);
+  { const fl=t-T.learned;
+    if(fl>=-0.02&&fl<1.35){ const a=sstep(-0.02,0.10,fl)*(1-sstep(1.05,1.35,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.056*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText('LEARNED TO HANG').width>W*0.78&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.42;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText('LEARNED TO HANG',W/2,H*0.315); octx.strokeText('LEARNED TO HANG',W/2,H*0.315);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText('LEARNED TO HANG',W/2,H*0.315);
+      octx.restore(); octx.textAlign='left'; } }
+  const [li,wi,show]=captionAt(t); if(!show||li<0) return;
+  const words=LINES[li]; const chunks=[]; let ci=0;
+  while(ci<words.length){ let n=Math.min(3,words.length-ci);
+    if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
+  const cur=wi<0?chunks[0]:(chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1));
+  const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
+  const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
+  let size=Math.round(H*0.048);
+  const setFont=()=>{octx.font=`${size}px Anton,"Arial Narrow",sans-serif`;};
+  setFont();
+  const sp=()=>octx.measureText(' ').width*2.7;
+  let total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1);
+  while(total>W*0.80&&size>20){ size-=4; setFont();
+    total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1); }
+  octx.textBaseline='middle'; octx.lineJoin='round'; octx.miterLimit=2;
+  let x=W/2-total/2; const y=H*0.145;
+  chunkWords.forEach((wd,n)=>{
+    const k=cur[0]+n, active=(k===wi);
+    const wStart=(SEQ.find(s2=>s2.li===li&&s2.k===k)||{t0:t}).t0;
+    const scale=active?1.07+0.11*Math.exp(-Math.max(0,t-wStart)*9):1.0;
+    octx.save(); octx.translate(x+octx.measureText(wd).width/2,y); octx.scale(scale,scale);
+    octx.textAlign='center';
+    octx.shadowColor=active?'rgba(255,30,30,0.95)':'rgba(220,20,20,0.75)';
+    octx.shadowBlur=size*(active?0.42:0.30); octx.shadowOffsetX=size*0.045; octx.shadowOffsetY=size*0.045;
+    octx.strokeStyle='#000'; octx.lineWidth=size*0.20;
+    octx.strokeText(wd,0,0); octx.strokeText(wd,0,0);
+    octx.shadowColor='transparent'; octx.fillStyle='#fff'; octx.fillText(wd,0,0);
+    octx.restore(); octx.textAlign='left';
+    x+=octx.measureText(wd).width+sp(); });
+}
+const grainC=document.createElement('canvas');
+{ grainC.width=grainC.height=256; const g=grainC.getContext('2d');
+  const img=g.createImageData(256,256);
+  for(let i=0;i<img.data.length;i+=4){ const v=110+((i*2654435761)%90);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
+  g.putImageData(img,0,0); }
+function drawFrame(t){
+  update(t);
+  renderer.setRenderTarget(null); renderer.render(scene,camera);
+  octx.globalAlpha=1;
+  try{ octx.filter='saturate(1.07) contrast(1.06) brightness(1.0)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(10,14,20,${0.20+0.16*(window.__pulse||0)})`);
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
+  { const fi=Math.round(t*CFG.fps), ox=(fi*73)%256, oy=(fi*149)%256;
+    octx.globalAlpha=0.04; octx.globalCompositeOperation='overlay';
+    for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
+  const fade=(1-sstep(0,0.12,t));
+  if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
+  drawOverlay(t);
+}
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
+  try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
+setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
+window.__info={fps:CFG.fps,frames:FRAMES,width:CFG.width,height:CFG.height,
+  duration:CFG.duration,voiceOffset:CFG.voiceOffset,estimatedTiming:false};
+window.__frame=(i,type='image/jpeg',q=0.95)=>{drawFrame(i/CFG.fps);return out.toDataURL(type,q);};
+window.__ready=true;
+if(!RENDER){ let t0=parseFloat(Q.get('t')||'1');
+  const loop=now=>{drawFrame((t0+now/1000)%CFG.duration);requestAnimationFrame(loop);};
+  requestAnimationFrame(loop); }
+</script></body></html>

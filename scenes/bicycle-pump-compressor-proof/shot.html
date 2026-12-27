@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>A Bicycle Pump Is a Compressor. A Bad One.</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block;background:#000}
+#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Bicycle pump -> compressor evolution chain. Opaque. Locked v4 captions. Only number 100 PSI. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:0,width:1080,height:1920,voiceOffset:0.4};
+const RENDER=Q.has('render');
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+let LINES=[],SEQ=[];
+{ const r=await fetch('build/words.json'); const d=await r.json();
+  LINES=d.lines.map(l=>l.split(/\s+/)); let wi=0;
+  LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++]; if(s)SEQ.push({li,k,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});})); }
+CFG.duration=Math.ceil((SEQ.at(-1).t1+1.4)*2)/2;
+const FRAMES=Math.round(CFG.duration*CFG.fps);
+const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
+const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
+// script word indices (verified against script.txt)
+// 0: Your0 bicycle1 pump2 is3 already4 an5 air6 compressor7. A8 bad9 one10.
+// 1: Push0 the1 handle2, and3 its4 piston5 squeezes6 trapped7 air8 toward9 the10 tyre11.
+// 2: A0 narrow1 road2 tyre3 can4 need5 about6 one7 hundred8 psi9.
+// 3: But0 stop1 pumping2, and3 nothing4 is5 stored6 for7 later8.
+// 4: So0 give1 it2 a3 steel4 tank5, and6 squeezed7 air8 can9 wait10 inside11.
+// 5: Now0 every1 push2 fights3 the4 pressure5 already6 trapped7 in8 that9 tank10.
+// 6: Your0 arms1 give2 up3, so4 a5 motor6 turns7 a8 crank9 instead10.
+// 7: The0 crank1 drives2 the3 piston4 up5 and6 down7, again8 and9 again10, without11 tiring12.
+// 8: But0 squeezing1 air2 makes3 heat4, and5 hot6 seals7 start8 to9 leak10.
+// 9: So0 metal1 fins2 and3 a4 fan5 throw6 that7 heat8 into9 the10 room11.
+// 10: A0 one-way1 valve2 stops3 tank4 air5 rushing6 back7 into8 the9 pump10.
+// 11: Then0 a1 pressure2 switch3 stops4 the5 motor6 when7 the8 tank9 is10 full11.
+// 12: Use0 some1 air2, pressure3 falls4, and5 it6 starts7 itself8 again9.
+// 13: Same0 piston1, same2 squeeze3. Now4 the5 bad6 compressor7 runs8 itself9.
+const T={pump:WT(0,2),bad:WT(0,9),push:WT(1,0),handle:WT(1,2),piston:WT(1,5),
+ hundred:WT(2,8),stop:WT(3,1),nothing:WT(3,4),tank:WT(4,5),wait:WT(4,10),
+ fights:WT(5,3),pressure:WT(5,5),arms:WT(6,1),motor:WT(6,6),crank:WT(6,9),
+ drives:WT(7,2),again:WT(7,8),heat:WT(8,4),leak:WT(8,10),fins:WT(9,2),fan:WT(9,5),
+ valve:WT(10,2),back:WT(10,7),switch:WT(11,3),stopsMotor:WT(11,4),full:WT(11,11),
+ use:WT(12,0),falls:WT(12,4),starts:WT(12,6),runs:WT(13,8)};
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.08; renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x2e4a56);
+scene.fog=new THREE.Fog(0x2e4a56,18,40);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.45; }
+const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,80);
+const out=document.getElementById('out'), octx=out.getContext('2d');
+let W=720,H=1280;
+function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
+  const rs=parseFloat(Q.get('rs')||'0.75');
+  renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);
+  out.width=W; out.height=H; }
+function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+const floorT=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#6e6257';g.fillRect(0,0,w,h);
+  for(let i=0;i<4200;i++){const v=92+((i*29)%40);g.fillStyle=`rgb(${v+14},${v+2},${v-12})`;
+    g.fillRect((i*59)%w,(i*107)%h,3,3);}
+  g.strokeStyle='rgba(52,44,36,0.7)';g.lineWidth=4;
+  for(let x=0;x<=w;x+=128){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();}
+  for(let y=0;y<=h;y+=128){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}
+  for(let i=0;i<16;i++){g.fillStyle='rgba(60,50,40,0.25)';
+    g.beginPath();g.ellipse((i*97)%w,(i*61)%h,30+(i%4)*14,11+(i%3)*6,i*0.4,0,7);g.fill();}});
+floorT.repeat.set(4,4); floorT.anisotropy=4;
+const wallT=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#7d8b8f';g.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){const v=112+((i*31)%34);g.fillStyle=`rgb(${v},${v+10},${v+13})`;
+    g.fillRect((i*53)%w,(i*97)%h,3,3);}
+  g.strokeStyle='rgba(70,84,88,0.8)';g.lineWidth=3;
+  for(let y=0;y<=h;y+=64){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}
+  for(let x=0;x<=w;x+=128){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();}});
+wallT.repeat.set(3,2);
+const pegT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#9a6b42';g.fillRect(0,0,w,h);
+  for(let x=16;x<w;x+=32)for(let y=16;y<h;y+=32){g.fillStyle='#5e3f24';
+    g.beginPath();g.arc(x,y,4,0,7);g.fill();}});
+pegT.repeat.set(2,2);
+const std=(c,r=0.6,m=0.1,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
+const M={
+  red:std(0xd63c2e,0.34,0.45), redDark:std(0xa82a20,0.42,0.45),
+  teal:std(0x1f7a8c,0.36,0.55), tealDark:std(0x175c6b,0.44,0.5),
+  orange:std(0xf2762a,0.42,0.35), yellow:std(0xf2b01e,0.4,0.35),
+  chrome:std(0xd6dde2,0.18,0.95), steel:std(0x9aa6ae,0.36,0.9),
+  steelDark:std(0x454f57,0.48,0.85), brass:std(0xc9a24a,0.32,0.9),
+  tyre:std(0x22262a,0.88,0.05), rim:std(0xc7d0d6,0.25,0.95),
+  grip:std(0x2b2b2e,0.85,0.05), hose:std(0x30363c,0.8,0.1),
+  floor:std(0xffffff,0.94,0,{map:floorT}), wall:std(0xffffff,0.95,0,{map:wallT}),
+  peg:std(0xffffff,0.9,0,{map:pegT}), wood:std(0x9a6b42,0.85,0),
+  white:std(0xffffff,0.55,0), glass:std(0xbfe3f2,0.15,0.4,{transparent:true,opacity:0.38}),
+  airBlue:std(0x7fd4ff,0.3,0.1,{emissive:0x1c6f9e,emissiveIntensity:0.9}),
+  glowRed:std(0xe8322a,0.4,0.1,{emissive:0xa3120c,emissiveIntensity:0.8}),
+  glowGreen:std(0x2ee66b,0.4,0.1,{emissive:0x12b84a,emissiveIntensity:0.9}),
+  glowOrange:std(0xff8a2a,0.4,0.1,{emissive:0xb34a00,emissiveIntensity:1.0}),
+  box:std(0xb08954,0.9,0), box2:std(0x7a9e7e,0.9,0),
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
+  const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=28){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),mat);
+  m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+function tubeBetween(a,b,r,mat,parent){
+  const d=b.clone().sub(a), len=d.length();
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,16),mat);
+  m.position.copy(a).addScaledVector(d,0.5);
+  m.quaternion.setFromUnitVectors(V3(0,1,0),d.normalize());
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function dynTube(r,mat,parent){ // unit cylinder stretched between two points per frame
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,16),mat);
+  m.castShadow=true; parent.add(m);
+  m.userData.set=(a,b)=>{const d=b.clone().sub(a);m.scale.y=d.length();
+    m.position.copy(a).addScaledVector(d,0.5);
+    m.quaternion.setFromUnitVectors(V3(0,1,0),d.normalize());};
+  return m; }
+function arrow(from,to,r,mat,parent){
+  const g=new THREE.Group(); parent.add(g);
+  tubeBetween(from,to,r,mat,g);
+  const d=to.clone().sub(from).normalize();
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(r*2.6,r*7,18),mat);
+  cone.position.copy(to).addScaledVector(d,r*3);
+  cone.quaternion.setFromUnitVectors(V3(0,1,0),d); cone.castShadow=true; g.add(cone);
+  return g; }
+
+scene.add(new THREE.HemisphereLight(0xeaf6ff,0x4a4238,1.05));
+const sun=new THREE.DirectionalLight(0xfff1da,3.0);
+sun.position.set(5,8,7); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-7; sun.shadow.camera.right=7;
+sun.shadow.camera.top=9; sun.shadow.camera.bottom=-3; sun.shadow.bias=-0.0004;
+scene.add(sun);
+const fill=new THREE.PointLight(0xd8ecff,16,22,1.8); fill.position.set(-4,3,6); scene.add(fill);
+const focusLight=new THREE.PointLight(0xffffff,0,10,1.9); scene.add(focusLight);
+const heatLight=new THREE.PointLight(0xff7a22,0,6,2); scene.add(heatLight);
+
+// ---------- workshop ----------
+const floor=box(26,0.2,16,M.floor,0,-0.1,1.5); floor.castShadow=false;
+const wall=box(26,11,0.3,M.wall,0,5.5,-2.6); wall.castShadow=false;
+box(26,0.5,0.34,M.tealDark,0,0.25,-2.58); // skirting band
+// window with light panes (left back)
+const winG=new THREE.Group(); winG.position.set(-4.4,4.6,-2.42); scene.add(winG);
+box(2.5,3.1,0.1,M.steelDark,0,0,0,winG);
+for(const px of[-0.6,0.6])for(const py of[-0.78,0.78])
+  box(1.05,1.38,0.06,std(0xcfeaf7,0.2,0.3,{emissive:0x7fb8d4,emissiveIntensity:0.55}),px,py,0.04,winG);
+// pegboard + tool silhouettes (right back)
+const peg=box(3.4,2.6,0.09,M.peg,4.3,4.3,-2.42);
+for(let i=0;i<5;i++){const tx=3.1+i*0.62;
+  tubeBetween(V3(tx,5.15,-2.32),V3(tx,4.25,-2.32),0.045,M.steelDark,scene);
+  box(0.2,0.34,0.07,i%2?M.red:M.steel,tx,4.05,-2.32);}
+tubeBetween(V3(3.2,3.55,-2.32),V3(5.4,3.55,-2.32),0.04,M.steelDark,scene);
+for(let i=0;i<4;i++) sph(0.11,i%2?M.yellow:M.teal,3.5+i*0.55,3.38,-2.32);
+// shelf + boxes (left)
+box(3.2,0.12,0.8,M.wood,-4.3,2.35,-2.1);
+box(0.85,0.7,0.65,M.box,-5.2,2.76,-2.1); box(0.7,0.55,0.6,M.box2,-4.25,2.69,-2.1);
+cyl(0.22,0.22,0.62,M.red,-3.45,2.72,-2.1); cyl(0.18,0.18,0.5,M.teal,-3.0,2.66,-2.1);
+// spare tyre stack (far left floor)
+for(let i=0;i<3;i++){const tr=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.24,16,36),M.tyre);
+  tr.rotation.x=Math.PI/2; tr.position.set(-4.6,0.26+i*0.5,-0.9);
+  tr.castShadow=true; tr.receiveShadow=true; scene.add(tr);}
+// workbench right back
+box(3.0,0.14,1.0,M.wood,4.4,1.55,-1.9);
+for(const bx of[3.1,5.7]) box(0.14,1.5,0.9,M.steelDark,bx,0.78,-1.9);
+box(0.7,0.45,0.55,M.teal,3.8,1.85,-1.9); cyl(0.16,0.16,0.5,M.orange,4.8,1.87,-1.9);
+box(0.55,0.35,0.45,M.box,5.45,1.8,-1.9);
+
+// ---------- hero tyre (right, leaning, valve at top-left) ----------
+const tyreG=new THREE.Group(); tyreG.position.set(2.35,1.12,0.15); tyreG.rotation.y=-0.32; scene.add(tyreG);
+const tyreMesh=new THREE.Mesh(new THREE.TorusGeometry(0.92,0.21,20,48),M.tyre);
+tyreMesh.castShadow=true; tyreMesh.receiveShadow=true; tyreG.add(tyreMesh);
+for(let k=0;k<28;k++){const an=k/28*Math.PI*2; // tread blocks
+  const tb=box(0.11,0.07,0.4,std(0x30363c,0.9,0.05),Math.cos(an)*1.1,Math.sin(an)*1.1,0,tyreG,0.015);
+  tb.rotation.z=an+Math.PI/2;}
+const rimRing=new THREE.Mesh(new THREE.TorusGeometry(0.74,0.055,12,48),M.rim);
+rimRing.castShadow=true; tyreG.add(rimRing);
+for(let k=0;k<12;k++){const an=k/12*Math.PI*2;
+  tubeBetween(V3(0,0,0),V3(Math.cos(an)*0.72,Math.sin(an)*0.72,0),0.016,M.chrome,tyreG);}
+cyl(0.11,0.11,0.3,M.steelDark,0,0,0,tyreG).rotation.x=Math.PI/2;
+const valvePos=V3(2.35-0.62,1.12+0.78,0.42); // world approx of valve (hose end)
+tubeBetween(V3(-0.55,0.55,0.1),V3(-0.68,0.78,0.22),0.035,M.brass,tyreG);
+
+// ---------- tank (grows in) ----------
+const tankG=new THREE.Group(); scene.add(tankG);
+const tankBody=cyl(0.82,0.82,3.7,M.teal,0,0,0,tankG,40); tankBody.rotation.z=Math.PI/2;
+for(const ex of[-1.85,1.85]){const cap=sph(0.82,M.tealDark,ex,0,0,tankG); cap.scale.x=0.42;}
+for(const bx of[-1.25,0,1.25]){const band=new THREE.Mesh(new THREE.TorusGeometry(0.835,0.035,10,44),M.tealDark);
+  band.position.x=bx; band.rotation.y=Math.PI/2; band.castShadow=true; tankG.add(band);}
+box(3.3,0.14,1.15,M.steelDark,0,0.86,0,tankG,0.04); // top mounting plate
+for(const fx of[-1.35,1.35]){box(0.5,0.34,1.05,M.steelDark,fx,-0.92,0,tankG,0.05);
+  box(0.72,0.1,1.25,M.steelDark,fx,-1.12,0,tankG,0.03);}
+cyl(0.07,0.07,0.22,M.brass,0,-0.86,0.35,tankG); // drain
+tankG.position.set(-0.15,1.18,-0.15);
+// stored-air fill disc inside tank front (visible level)
+const fillDisc=cyl(0.72,0.72,0.06,M.airBlue,0,0,0.78,tankG,36); fillDisc.rotation.x=Math.PI/2;
+fillDisc.material=std(0x7fd4ff,0.3,0.1,{emissive:0x1c6f9e,emissiveIntensity:0.7,transparent:true,opacity:0.5});
+
+// ---------- pump / compressor head ----------
+const pumpG=new THREE.Group(); scene.add(pumpG); // origin at barrel base centre
+const BARREL_X=0; // local
+// base feet (floor pump) — fade/shrink when tank arrives
+const feetG=new THREE.Group(); pumpG.add(feetG);
+box(1.5,0.12,0.5,M.steelDark,0,0.06,0,feetG,0.04);
+box(0.5,0.12,1.15,M.steelDark,0,0.06,0,feetG,0.04);
+cyl(0.3,0.36,0.3,M.redDark,0,0.26,0,feetG);
+// barrel: outer shell back half + glass front window so piston is visible
+const barrelShell=cyl(0.34,0.34,2.35,M.red,0,1.55,-0.06,pumpG,36);
+barrelShell.material=std(0xd63c2e,0.34,0.45,{transparent:true,opacity:0.92});
+const barrelGlass=cyl(0.315,0.315,2.2,M.glass,0,1.55,0.1,pumpG,32);
+for(const ry of[0.42,1.55,2.68]){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.355,0.045,10,36),M.redDark);
+  ring.position.set(0,ry,0); ring.rotation.x=Math.PI/2; ring.castShadow=true; pumpG.add(ring);}
+cyl(0.4,0.4,0.22,M.steelDark,0,2.82,0,pumpG); // head cap
+cyl(0.13,0.13,0.3,M.brass,0.34,2.82,0,pumpG).rotation.z=Math.PI/2; // outlet stub
+// piston + seal + rod (rod length animated)
+const piston=cyl(0.29,0.29,0.3,M.steelDark,0,1.2,0,pumpG,32);
+const sealRing=new THREE.Mesh(new THREE.TorusGeometry(0.29,0.05,10,32),M.grip);
+sealRing.rotation.x=Math.PI/2; pumpG.add(sealRing);
+const airColumn=cyl(0.27,0.27,1,M.airBlue,0,2,0,pumpG,24);
+airColumn.material=std(0x7fd4ff,0.3,0.1,{emissive:0x1c6f9e,emissiveIntensity:0.55,transparent:true,opacity:0.42});
+airColumn.castShadow=false;
+const rod=dynTube(0.055,M.chrome,pumpG);
+// T handle
+const handleG=new THREE.Group(); pumpG.add(handleG);
+const handleBar=cyl(0.07,0.07,1.35,M.steelDark,0,0,0,handleG); handleBar.rotation.z=Math.PI/2;
+for(const hx of[-0.62,0.62]){const grip=cyl(0.105,0.105,0.42,M.grip,hx,0,0,handleG); grip.rotation.z=Math.PI/2;}
+cyl(0.11,0.13,0.3,M.redDark,0,-0.18,0,handleG);
+// cooling fins (grow in)
+const finsG=new THREE.Group(); pumpG.add(finsG);
+const finMeshes=[];
+for(let i=0;i<7;i++){const f=cyl(0.52,0.52,0.07,M.steelDark,0,2.05+i*0.13,0,finsG,36); finMeshes.push(f);}
+// heat glow shell around head
+const heatShell=cyl(0.42,0.42,0.85,M.glowOrange,0,2.45,0,pumpG,28);
+heatShell.material=std(0xff8a2a,0.4,0.1,{emissive:0xb34a00,emissiveIntensity:1.2,transparent:true,opacity:0});
+heatShell.castShadow=false;
+// leak hiss particles at seal
+const leakDots=[];
+for(let i=0;i<14;i++){const d=sph(0.045,M.white,0,0,0,pumpG); d.castShadow=false;
+  d.userData.ph=i/14; leakDots.push(d);}
+// discharge pipe head -> tank (appears with tank), valve on it
+const pedestal=box(0.85,0.5,0.85,M.steelDark,-1.45,2.2,0.1,scene,0.06);
+const pipeTop=dynTube(0.075,M.steel,scene);
+const pipeDown=dynTube(0.075,M.steel,scene);
+const valveG=new THREE.Group(); scene.add(valveG);
+const valveBody=cyl(0.16,0.16,0.42,M.brass,0,0,0,valveG,20);
+cyl(0.2,0.2,0.1,M.steelDark,0,0.24,0,valveG,6);
+cyl(0.2,0.2,0.1,M.steelDark,0,-0.24,0,valveG,6);
+const valveArrow=arrow(V3(0,0.55,0.34),V3(0,-0.05,0.34),0.05,M.glowGreen,valveG);
+const backArrow=arrow(V3(0,-0.62,0.34),V3(0,-0.28,0.34),0.05,M.glowRed,valveG);
+const backX=new THREE.Group(); valveG.add(backX);
+for(const rz of[0.7,-0.7]){const bar=box(0.34,0.07,0.05,M.glowRed,0,-0.18,0.36,backX,0.02); bar.rotation.z=rz;}
+
+// ---------- motor + flywheel + belt + fan ----------
+const motorG=new THREE.Group(); scene.add(motorG);
+box(1.15,0.95,0.95,M.orange,0,0.48,0,motorG,0.16);
+for(let i=0;i<5;i++) box(1.18,0.08,0.98,M.redDark,0,0.2+i*0.18,0,motorG,0.03);
+box(0.5,0.34,0.5,M.steelDark,0,1.1,0,motorG,0.06); // terminal box
+const motorShaft=cyl(0.07,0.07,0.5,M.chrome,0,0.48,0.62,motorG); motorShaft.rotation.x=Math.PI/2;
+const pulley=cyl(0.24,0.24,0.14,M.steelDark,0,0.48,0.82,motorG,28); pulley.rotation.x=Math.PI/2;
+const pulleyMark=box(0.07,0.4,0.05,M.yellow,0,0.48,0.9,motorG,0.02);
+box(1.3,0.12,1.1,M.steelDark,0,0.02,0,motorG,0.04);
+const flyG=new THREE.Group(); scene.add(flyG); // flywheel/crank, axis z
+const flyRim=new THREE.Mesh(new THREE.TorusGeometry(0.62,0.09,14,48),M.steelDark);
+flyRim.castShadow=true; flyG.add(flyRim);
+for(let k=0;k<5;k++){const sp=box(0.1,1.16,0.07,M.steel,0,0,0,flyG,0.03); sp.rotation.z=k/5*Math.PI*2;}
+cyl(0.16,0.16,0.22,M.steelDark,0,0,0,flyG,24).rotation.x=Math.PI/2;
+const crankPin=cyl(0.07,0.07,0.3,M.brass,0,0.42,0.12,flyG,18); crankPin.rotation.x=Math.PI/2;
+sph(0.09,M.yellow,0,0.62,0.1,flyG); // rim marker, rotation readable
+const conRod=dynTube(0.06,M.steel,scene);
+const beltTop=dynTube(0.045,M.grip,scene), beltBot=dynTube(0.045,M.grip,scene);
+// fan on motor side (blades spin, throws heat)
+const fanG=new THREE.Group(); scene.add(fanG);
+const fanRing=new THREE.Mesh(new THREE.TorusGeometry(0.46,0.05,10,40),M.steelDark);
+fanRing.castShadow=true; fanG.add(fanRing);
+const fanBlades=new THREE.Group(); fanG.add(fanBlades);
+for(let k=0;k<6;k++){const bl=box(0.16,0.4,0.04,M.yellow,0,0.24,0,fanBlades,0.05);
+  const holder=new THREE.Group(); holder.rotation.z=k/6*Math.PI*2;
+  fanBlades.add(holder); holder.add(bl); bl.position.set(0.08,0.24,0); bl.rotation.y=0.6;}
+cyl(0.13,0.13,0.14,M.steelDark,0,0,0,fanG,20).rotation.x=Math.PI/2;
+const heatArrows=new THREE.Group(); scene.add(heatArrows);
+for(let i=0;i<3;i++) arrow(V3(0,0,0),V3(0.85,0.35,0),0.045,M.glowOrange,heatArrows)
+  .position.set(0,i*0.34-0.34,0);
+
+// ---------- gauge + pressure switch ----------
+const gaugeG=new THREE.Group(); scene.add(gaugeG);
+cyl(0.42,0.42,0.14,M.steelDark,0,0,0,gaugeG,36).rotation.x=Math.PI/2;
+cyl(0.37,0.37,0.16,M.white,0,0,0.01,gaugeG,36).rotation.x=Math.PI/2;
+for(let k=0;k<=10;k++){const an=Math.PI*0.75-k/10*Math.PI*1.5;
+  const tick=box(0.035,k%5===0?0.13:0.08,0.03,k>=8?M.glowRed:M.steelDark,
+    Math.cos(an)*0.29,Math.sin(an)*0.29,0.1,gaugeG,0.01); tick.rotation.z=an+Math.PI/2;}
+const needle=box(0.045,0.32,0.035,M.glowRed,0,0.13,0.11,gaugeG,0.015);
+const needlePivot=new THREE.Group(); needlePivot.position.set(0,0,0); gaugeG.add(needlePivot);
+needlePivot.add(needle); needle.position.set(0,0.13,0.11);
+sph(0.055,M.steelDark,0,0,0.12,gaugeG);
+tubeBetween(V3(0,-0.4,-0.05),V3(0,-0.75,-0.25),0.05,M.brass,gaugeG);
+const switchG=new THREE.Group(); scene.add(switchG);
+box(0.55,0.7,0.45,M.steelDark,0,0,0,switchG,0.07);
+box(0.4,0.16,0.06,M.red,0,0.18,0.24,switchG,0.03);
+const switchLamp=sph(0.09,M.glowGreen,0,-0.12,0.26,switchG);
+tubeBetween(V3(0,-0.35,0),V3(0,-0.8,-0.2),0.055,M.brass,switchG);
+// power cable switch -> motor (dyn tube, sagging approx 2 segments)
+const cable1=dynTube(0.04,M.grip,scene), cable2=dynTube(0.04,M.grip,scene);
+const gaugeStand=dynTube(0.045,M.steelDark,scene);
+// outlet hose tank -> tyre + puff
+const hoseSegs=[]; for(let i=0;i<14;i++) hoseSegs.push(dynTube(0.055,M.hose,scene));
+const puffDots=[];
+for(let i=0;i<16;i++){const d=sph(0.06,M.white,0,0,0,scene); d.castShadow=false;
+  d.userData.ph=i/16; puffDots.push(d);}
+// air flow dots (pump->tyre early, into tank later)
+const airDots=[];
+for(let i=0;i<18;i++){const d=sph(0.055,M.airBlue,0,0,0,scene); d.castShadow=false;
+  d.userData.ph=i/18; airDots.push(d);}
+// back-pressure arrows (line 5)
+const fightGrp=new THREE.Group(); scene.add(fightGrp);
+for(let i=0;i<3;i++) arrow(V3(0.7,0,0),V3(0.05,0,0),0.05,M.glowRed,fightGrp).position.y=i*0.4-0.4;
+// empty-storage outline (line 3): dashed-look ring where tank will be
+const emptyRing=new THREE.Mesh(new THREE.TorusGeometry(0.85,0.04,8,44),
+  std(0xffffff,0.5,0,{transparent:true,opacity:0.55,emissive:0x888888,emissiveIntensity:0.4}));
+emptyRing.rotation.y=Math.PI/2; emptyRing.position.set(-0.15,1.18,0.75); scene.add(emptyRing);
+
+pumpG.position.set(-1.55,0,0.1);
+motorG.position.set(0.95,2.12,-0.15);
+flyG.position.set(-1.55,2.62,0.72);
+fanG.position.set(1.72,2.6,0.35);
+gaugeG.position.set(1.55,1.95,0.85);
+switchG.position.set(0.55,2.35,0.72);
+valveG.position.set(-0.8,2.62,0.35);
+
+// ---------- camera ----------
+const POSE={
+ HOOK:{p:V3(1.2,2.5,11.4),l:V3(-0.1,2.05,0),f:44},
+ PISTON:{p:V3(0.7,2.8,9.0),l:V3(-1.1,2.3,0),f:44},
+ GAUGE:{p:V3(2.2,2.4,9.2),l:V3(0.2,1.9,0.3),f:44},
+ EMPTY:{p:V3(1.5,2.4,11.2),l:V3(-0.1,1.9,0),f:44},
+ TANK:{p:V3(1.1,2.7,11.6),l:V3(-0.2,2.1,0),f:44},
+ FIGHT:{p:V3(0.4,3.0,9.8),l:V3(-0.9,2.7,0),f:44},
+ MOTOR:{p:V3(1.7,3.1,10.2),l:V3(-0.2,2.7,0),f:44},
+ HEAT:{p:V3(1.0,3.5,9.4),l:V3(-0.9,3.3,0),f:44},
+ VALVE:{p:V3(1.5,2.9,9.4),l:V3(-0.7,2.7,0.2),f:44},
+ SWITCH:{p:V3(1.6,2.8,10.8),l:V3(0.1,2.5,0.3),f:44},
+ PAYOFF:{p:V3(1.2,2.5,11.4),l:V3(-0.1,2.05,0),f:44},
+};
+const CUES=[
+ {t:0,pose:'HOOK',name:'hook'},
+ {t:T.handle-0.5,pose:'PISTON',name:'piston'},
+ {t:WT(2,3)-0.5,pose:'GAUGE',name:'gauge'},
+ {t:T.stop-0.5,pose:'EMPTY',name:'empty'},
+ {t:T.tank-0.55,pose:'TANK',name:'tank'},
+ {t:T.fights-0.5,pose:'FIGHT',name:'fight'},
+ {t:T.motor-0.55,pose:'MOTOR',name:'motor'},
+ {t:T.heat-0.55,pose:'HEAT',name:'heat'},
+ {t:T.fins-0.5,pose:'HEAT',name:'fins'},
+ {t:T.valve-0.55,pose:'VALVE',name:'valve'},
+ {t:T.switch-0.55,pose:'SWITCH',name:'switch'},
+ {t:T.use-0.5,pose:'SWITCH',name:'use'},
+ {t:LS(13)-0.55,pose:'PAYOFF',name:'payoff'},
+];
+window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
+const easeOutBack=u=>{const c=1.15;const back=1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);
+  const cubic=1-Math.pow(1-u,3); return cubic*0.72+back*0.28;};
+function camAt(t){
+  let i=-1;for(let j=0;j<CUES.length;j++)if(t>=CUES[j].t)i=j;
+  const cur=i>=0?POSE[CUES[i].pose]:POSE.HOOK;
+  const prev=i>0?POSE[CUES[i-1].pose]:POSE.HOOK;
+  const t0=i>=0?CUES[i].t:0, nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
+  const dur=Math.max(0.35,Math.min(0.65,(nextT-t0)*0.45));
+  const u=clamp01((t-t0)/dur),e=easeOutBack(u);
+  const p=prev.p.clone().lerp(cur.p,e),l=prev.l.clone().lerp(cur.l,e);
+  p.y+=Math.sin(clamp01(u)*Math.PI)*0.10;
+  let f=lerp(prev.f,cur.f,clamp01(e))+Math.sin(u*Math.PI)*2.2;
+  const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
+  p.z-=hold*0.16;p.x+=Math.sin((t-t0)*0.8)*hold*0.09;p.y+=Math.sin((t-t0)*0.6+0.8)*hold*0.04;
+  const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
+  return{p,l,f,pulse,target:cur.l,roll:Math.sin(t*0.5)*0.003};
+}
+const LABELS=[
+ {txt:'PISTON',t0:T.piston,t1:LE(1)+0.6,at:()=>V3(pumpG.position.x,2.35,0.45),dx:-0.16,dy:-0.02},
+ {txt:'100 PSI',t0:T.hundred,t1:LE(2)+0.9,at:()=>V3(gaugeG.position.x,gaugeG.position.y,0.95),dx:0,dy:-0.10,huge:true},
+ {txt:'STEEL TANK',t0:T.tank,t1:LE(4)+0.7,at:()=>V3(-0.15,1.18,0.8),dx:0,dy:0.10,big:true},
+ {txt:'MOTOR + CRANK',t0:T.motor,t1:LE(6)+0.8,at:()=>V3(0.95,2.75,0.4),dx:0.05,dy:-0.09},
+ {txt:'COOLING FINS',t0:T.fins,t1:LE(9)+0.7,at:()=>V3(pumpG.position.x,4.35,0.3),dx:-0.1,dy:-0.05},
+ {txt:'ONE-WAY VALVE',t0:T.valve,t1:LE(10)+0.8,at:()=>V3(-0.8,2.62,0.55),dx:0.14,dy:-0.06},
+ {txt:'PRESSURE SWITCH',t0:T.switch,t1:LE(11)+0.8,at:()=>V3(0.55,2.45,0.85),dx:0.1,dy:-0.10},
+];
+function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
+
+// pressure 0..1 for gauge/fill
+function pressureAt(t){
+  let p=0.12+0.55*sstep(T.push,T.hundred+0.4,t);            // tyre filling to ~100psi zone
+  p=lerp(p,0.45,sstep(T.stop,T.nothing+0.5,t));
+  p=lerp(p,0.78,sstep(T.tank,T.wait+0.6,t));                 // tank filling
+  p=lerp(p,0.92,sstep(T.motor,T.again+0.8,t));               // motor drives it up
+  p=lerp(p,1.0,sstep(T.switch,T.full,t));                    // full, switch stops
+  p=lerp(p,0.62,sstep(T.use,T.falls+0.4,t));                 // air used, falls
+  p=lerp(p,0.97,sstep(T.starts,LE(13)+0.6,t));               // restarts, refills
+  return p;
+}
+function update(t){
+  const c=camAt(t);camera.position.copy(c.p);camera.lookAt(c.l);camera.rotateZ(c.roll||0);
+  focusLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.2);
+  focusLight.intensity=c.pulse*7;
+  camera.fov=c.f;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+  window.__pulse=c.pulse;
+
+  // evolution amounts
+  const eTank=sstep(T.tank-0.45,T.tank+0.75,t);
+  const eMotor=sstep(T.motor-0.45,T.motor+0.85,t);
+  const eFins=sstep(T.fins-0.4,T.fins+0.8,t);
+  const eValve=sstep(T.valve-0.45,T.valve+0.6,t);
+  const eSwitch=sstep(T.switch-0.45,T.switch+0.6,t);
+  const heatAmt=sstep(T.heat-0.4,T.leak+0.5,t)*(1-sstep(T.fins,T.fan+0.9,t)*0.85);
+  const motorOn=eMotor>0.5 && !(t>T.full-0.15&&t<T.starts);
+  const pumping=(t<T.stop||(t>LS(4)&&t<T.arms)) && eMotor<0.5;
+
+  // tank grows, pump lifts onto it and barrel stays tall
+  tankG.scale.setScalar(Math.max(0.001,eTank));
+  tankG.visible=eTank>0.02;
+  pumpG.position.y=lerp(0,1.72,eTank);
+  pumpG.position.x=lerp(-1.55,-1.45,eTank);
+  feetG.scale.setScalar(Math.max(0.001,1-eTank));
+  feetG.visible=eTank<0.95; pedestal.visible=eTank>0.3; pedestal.scale.y=Math.max(0.01,eTank); pedestal.position.set(pumpG.position.x,1.95+0.25*eTank,0.1);
+  const press=pressureAt(t);
+  fillDisc.scale.set(1,Math.max(0.05,press),1);
+  fillDisc.position.y=-0.72+0.72*press;
+  fillDisc.visible=false;
+
+  // piston motion: hand pumping (slow, strains) vs crank (fast)
+  let pistonY; // local, barrel interior 0.65..2.45
+  const crankAngle=-(t*7.5);
+  if(eMotor<0.5){
+    const speed=t>LS(5)?2.6:3.6, amp=t>LS(5)?0.55:0.8;
+    const ph=Math.sin(t*speed)*amp;
+    pistonY=pumping?1.55+ph:1.55+Math.sin(T.stop*3.6)*0.8*(1-sstep(T.stop,T.stop+0.4,t));
+    if(t>=T.arms) pistonY=lerp(pistonY,1.55,sstep(T.arms,T.motor,t));
+  } else {
+    pistonY=1.55+Math.cos(crankAngle)*0.42;
+    if(!motorOn) pistonY=1.55+Math.cos(-(T.full-0.15)*7.5)*0.42; // frozen at stop
+    if(t>=T.starts) pistonY=1.55+Math.cos(-((T.full-0.15)+(t-T.starts))*7.5)*0.42;
+  }
+  piston.position.y=pistonY; sealRing.position.y=pistonY+0.16;
+  // trapped air column above piston to head (2.72)
+  const colH=Math.max(0.08,2.72-(pistonY+0.15));
+  airColumn.scale.y=colH; airColumn.position.y=pistonY+0.15+colH/2;
+  airColumn.material.opacity=0.25+0.4*press;
+  // handle follows rod; shrinks away as motor arrives
+  const handleY=pistonY+1.55;
+  handleG.position.y=handleY;
+  handleG.scale.setScalar(Math.max(0.001,1-eMotor));
+  handleG.visible=eMotor<0.95;
+  rod.userData.set(V3(0,pistonY+0.15,0),V3(0,handleY-0.1,0));
+  rod.visible=eMotor<0.95;
+
+  // motor / flywheel / belt / crank rod
+  motorG.scale.setScalar(Math.max(0.001,eMotor)); motorG.visible=eMotor>0.02;
+  flyG.scale.setScalar(Math.max(0.001,eMotor)); flyG.visible=eMotor>0.02;
+  flyG.position.set(pumpG.position.x,2.62+ (eTank-1)*0 ,0.72);
+  flyG.position.y=pumpG.position.y+0.72;
+  let flyAngle=crankAngle;
+  if(t>T.full-0.15&&t<T.starts) flyAngle=-((T.full-0.15)*7.5);
+  if(t>=T.starts) flyAngle=-(((T.full-0.15)+(t-T.starts))*7.5);
+  flyG.rotation.z=motorOn||t>T.full-0.15?flyAngle:crankAngle;
+  pulleyMark.rotation.z=flyAngle*2.6;
+  // crank pin world -> piston crosshead (front z plane to barrel centre)
+  const pinLocal=V3(Math.sin(-flyG.rotation.z)*0.42,Math.cos(flyG.rotation.z)*0.42,0.14);
+  // pin offset rotates with flywheel: local (0,0.42) rotated by rotation.z
+  const ca=Math.cos(flyG.rotation.z),sa=Math.sin(flyG.rotation.z);
+  const pin=V3(flyG.position.x+(0*ca-0.42*sa),flyG.position.y+(0*sa+0.42*ca),0.86);
+  const cross=V3(pumpG.position.x,pumpG.position.y+pistonY-0.1,0.3);
+  conRod.userData.set(pin,cross); conRod.visible=eMotor>0.4;
+  // belt motor pulley (0.95,2.6,0.67) to flywheel rim
+  const beltZ=0.72;
+  beltTop.userData.set(V3(flyG.position.x,flyG.position.y+0.6,beltZ),V3(0.95,2.84,beltZ));
+  beltBot.userData.set(V3(flyG.position.x,flyG.position.y-0.6,beltZ),V3(0.95,2.36,beltZ));
+  beltTop.visible=beltBot.visible=eMotor>0.4;
+  // fan + heat
+  fanG.scale.setScalar(Math.max(0.001,eFins)); fanG.visible=eFins>0.02;
+  if(motorOn||eFins>0.5) fanBlades.rotation.z=-t*16;
+  finsG.scale.set(Math.max(0.001,eFins),1,Math.max(0.001,eFins));
+  finsG.visible=eFins>0.02;
+  heatShell.material.opacity=heatAmt*0.5;
+  heatLight.position.set(pumpG.position.x,pumpG.position.y+2.5,1.2);
+  heatLight.intensity=heatAmt*14;
+  heatArrows.visible=eFins>0.5&&t<LE(9)+0.8;
+  heatArrows.position.set(2.25,2.6,0.4);
+  heatArrows.children.forEach((a,i)=>{a.position.x=Math.sin(t*4+i)*0.08;});
+  // seal leak hiss during heat beat
+  const leaking=t>T.leak-0.6&&t<LE(8)+0.7;
+  leakDots.forEach(d=>{d.visible=leaking; if(!leaking)return;
+    const u=((t*1.6+d.userData.ph)%1);
+    const an=d.userData.ph*Math.PI*2;
+    d.position.set(Math.cos(an)*(0.36+u*0.55),pistonY+0.16+u*0.35,Math.sin(an)*(0.36+u*0.4));
+    d.scale.setScalar(0.6+u*1.5);});
+
+  // discharge pipe + valve
+  const headW=V3(pumpG.position.x+0.45,pumpG.position.y+2.82,0.1);
+  const valveTop=V3(-0.8,2.9,0.35), valveBot=V3(-0.8,2.34,0.35);
+  pipeTop.userData.set(headW,V3(-0.8,2.9,0.35));
+  pipeDown.userData.set(valveBot,V3(-0.8,2.02,0.2));
+  pipeTop.visible=pipeDown.visible=eTank>0.35;
+  valveG.scale.setScalar(Math.max(0.001,Math.max(eTank*0.85,eValve)));
+  valveG.visible=eTank>0.35;
+  valveArrow.visible=eValve>0.4;
+  backArrow.visible=backX.visible=t>T.back-0.5&&t<LE(10)+0.8;
+
+  // gauge + switch
+  gaugeG.scale.setScalar(Math.max(0.001,Math.max(sstep(T.hundred-1.6,T.hundred-0.6,t),eTank)));
+  gaugeG.visible=t>T.hundred-1.7;
+  gaugeG.position.set(lerp(-0.35,1.55,eTank),lerp(0.95,1.95,eTank),0.85);
+  gaugeStand.userData.set(V3(gaugeG.position.x,0.02,0.8),V3(gaugeG.position.x,gaugeG.position.y-0.42,0.82));
+  gaugeStand.visible=gaugeG.visible&&eTank<0.9;
+  needlePivot.rotation.z=lerp(Math.PI*0.75,-Math.PI*0.75,press);
+  switchG.scale.setScalar(Math.max(0.001,eSwitch)); switchG.visible=eSwitch>0.02;
+  switchLamp.material=motorOn?M.glowGreen:M.glowRed;
+  cable1.userData.set(V3(0.55,2.1,0.6),V3(0.8,2.45,0.3));
+  cable2.userData.set(V3(0.8,2.45,0.3),V3(0.95,2.9,0.1));
+  cable1.visible=cable2.visible=eSwitch>0.4;
+
+  // hose: pump head -> tyre early; tank outlet -> tyre later (same tyre valve)
+  const hoseStart=headW.clone().lerp(V3(1.35,1.75,0.55),eTank);
+  const hosePts=[];
+  for(let i=0;i<=14;i++){const u=i/14;
+    const p=hoseStart.clone().lerp(valvePos,u);
+    p.y-=Math.sin(u*Math.PI)*(0.85-eTank*0.35);
+    p.z+=Math.sin(u*Math.PI)*0.55;
+    hosePts.push(p);}
+  for(let i=0;i<14;i++) hoseSegs[i].userData.set(hosePts[i],hosePts[i+1]);
+  // air dots along hose while pumping / motor running; into tank during fill beats
+  const flowing=pumping||motorOn;
+  airDots.forEach(d=>{d.visible=flowing; if(!flowing)return;
+    const u=((t*0.55+d.userData.ph)%1);
+    const seg=Math.min(13,Math.floor(u*14)), fu=u*14-seg;
+    d.position.copy(hosePts[seg]).lerp(hosePts[seg+1],fu);});
+  // tyre inflates a touch
+  const tyreScale=0.94+0.09*sstep(T.push,T.hundred+0.5,t);
+  tyreG.scale.setScalar(tyreScale);
+  // empty ring + fight arrows
+  emptyRing.visible=t>T.nothing-0.4&&t<LS(4)+0.3;
+  emptyRing.scale.setScalar(1+Math.sin(t*5)*0.05);
+  fightGrp.visible=t>T.fights-0.4&&t<LE(5)+0.6;
+  fightGrp.position.set(pumpG.position.x+0.55,pumpG.position.y+1.9,0.55);
+  fightGrp.children.forEach((a,i)=>{a.position.x=Math.sin(t*6+i*1.3)*0.07;});
+  // outlet puff when air used
+  const puffing=t>T.use&&t<T.use+1.5;
+  puffDots.forEach(d=>{d.visible=puffing; if(!puffing)return;
+    const u=((t*1.3+d.userData.ph)%1);
+    d.position.set(valvePos.x+0.25+u*1.1,valvePos.y+0.15+u*0.55+Math.sin(d.userData.ph*20)*0.14,0.75);
+    d.scale.setScalar(0.7+u*2.2);});
+}
+function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
+  let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
+  const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
+  const nxt=SEQ.find(s=>s.li===li+1);
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
+  const said=inLine.filter(s=>s.t0-0.05<=t);
+  return[li,said.length?said.at(-1).k:-1,true]; }
+function drawOverlay(t){
+  for(const L of LABELS){
+    const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
+    const [ax,ay]=project(L.at());
+    const s=Math.round(H*(L.huge?0.056:L.big?0.036:0.027));
+    octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
+    const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
+    let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;
+    px=Math.max(10,Math.min(W-pw-10,px)); py=Math.max(H*0.205,Math.min(H-ph-H*0.03,py));
+    octx.globalAlpha=a;
+    octx.strokeStyle='rgba(255,255,255,0.75)'; octx.lineWidth=Math.max(2,H*0.0016);
+    octx.beginPath(); octx.moveTo(ax,ay); octx.lineTo(px+pw/2,py+ph/2); octx.stroke();
+    octx.fillStyle='#fff'; octx.beginPath(); octx.arc(ax,ay,Math.max(3,H*0.0035),0,7); octx.fill();
+    octx.fillStyle=L.huge?'rgba(10,48,20,0.92)':'rgba(10,16,24,0.84)';
+    octx.beginPath(); octx.roundRect(px,py,pw,ph,ph/2); octx.fill();
+    octx.strokeStyle=L.huge?'#2ee66b':'rgba(140,220,245,0.9)';
+    octx.lineWidth=Math.max(2,H*(L.huge?0.0026:0.0018)); octx.stroke();
+    octx.fillStyle='#fff'; octx.textBaseline='middle'; octx.textAlign='center';
+    octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
+    octx.globalAlpha=1;
+  }
+  { const fl=t-T.bad;
+    if(fl>=-0.02&&fl<1.15){ const a=sstep(-0.02,0.10,fl)*(1-sstep(0.88,1.15,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.060*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText('A BAD ONE').width>W*0.74&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.42;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText('A BAD ONE',W/2,H*0.315); octx.strokeText('A BAD ONE',W/2,H*0.315);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText('A BAD ONE',W/2,H*0.315);
+      octx.restore(); octx.textAlign='left'; } }
+  const [li,wi,show]=captionAt(t); if(!show||li<0) return;
+  const words=LINES[li]; const chunks=[]; let ci=0;
+  while(ci<words.length){ let n=Math.min(3,words.length-ci);
+    if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
+  const cur=wi<0?chunks[0]:(chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1));
+  const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
+  const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
+  let size=Math.round(H*0.048);
+  const setFont=()=>{octx.font=`${size}px Anton,"Arial Narrow",sans-serif`;};
+  setFont();
+  const sp=()=>octx.measureText(' ').width*2.7;
+  let total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1);
+  while(total>W*0.80&&size>20){ size-=4; setFont();
+    total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1); }
+  octx.textBaseline='middle'; octx.lineJoin='round'; octx.miterLimit=2;
+  let x=W/2-total/2; const y=H*0.145;
+  chunkWords.forEach((wd,n)=>{
+    const k=cur[0]+n, active=(k===wi);
+    const wStart=(SEQ.find(s2=>s2.li===li&&s2.k===k)||{t0:t}).t0;
+    const scale=active?1.07+0.11*Math.exp(-Math.max(0,t-wStart)*9):1.0;
+    octx.save(); octx.translate(x+octx.measureText(wd).width/2,y); octx.scale(scale,scale);
+    octx.textAlign='center';
+    octx.shadowColor=active?'rgba(255,30,30,0.95)':'rgba(220,20,20,0.75)';
+    octx.shadowBlur=size*(active?0.42:0.30); octx.shadowOffsetX=size*0.045; octx.shadowOffsetY=size*0.045;
+    octx.strokeStyle='#000'; octx.lineWidth=size*0.20;
+    octx.strokeText(wd,0,0); octx.strokeText(wd,0,0);
+    octx.shadowColor='transparent'; octx.fillStyle='#fff'; octx.fillText(wd,0,0);
+    octx.restore(); octx.textAlign='left';
+    x+=octx.measureText(wd).width+sp(); });
+}
+const grainC=document.createElement('canvas');
+{ grainC.width=grainC.height=256; const g=grainC.getContext('2d');
+  const img=g.createImageData(256,256);
+  for(let i=0;i<img.data.length;i+=4){ const v=110+((i*2654435761)%90);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
+  g.putImageData(img,0,0); }
+function drawFrame(t){
+  update(t);
+  renderer.setRenderTarget(null); renderer.render(scene,camera);
+  octx.globalAlpha=1;
+  try{ octx.filter='saturate(1.06) contrast(1.06) brightness(1.0)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(8,18,22,${0.22+0.16*(window.__pulse||0)})`);
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
+  { const fi=Math.round(t*CFG.fps), ox=(fi*73)%256, oy=(fi*149)%256;
+    octx.globalAlpha=0.04; octx.globalCompositeOperation='overlay';
+    for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
+  const fade=(1-sstep(0,0.12,t));
+  if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
+  drawOverlay(t);
+}
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
+  try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
+setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
+window.__info={fps:CFG.fps,frames:FRAMES,width:CFG.width,height:CFG.height,
+  duration:CFG.duration,voiceOffset:CFG.voiceOffset,estimatedTiming:false};
+window.__frame=(i,type='image/jpeg',q=0.95)=>{drawFrame(i/CFG.fps);return out.toDataURL(type,q);};
+window.__ready=true;
+if(!RENDER){ let t0=parseFloat(Q.get('t')||'1');
+  const loop=now=>{drawFrame((t0+now/1000)%CFG.duration);requestAnimationFrame(loop);};
+  requestAnimationFrame(loop); }
+</script></body></html>

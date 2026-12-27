@@ -226,18 +226,13 @@ for(const x of[-1.48,-0.48,0.48,1.48]){
   pier.rotation.y=Math.atan(0.27*x);
 }
 // downstream toe / apron where props stand
-box(7.8,0.35,2.7,M.concrete,0,-3.62,1.15,damGrp,0.06);
+box(7.8,0.35,2.1,M.concrete,0,-3.62,0.85,damGrp,0.06);
 // downstream river + banks
 box(3.1,0.28,11,M.river,0,-3.72,4.6);              // narrow river, distinct from lake
 const pool=cyl(2.05,2.25,0.30,M.river,0,-3.70,2.35,scene,36); pool.scale.z=0.72;
 for(let i=0;i<7;i++){const f=box(0.55+(i%3)*0.22,0.05,0.13,M.foam,-1.1+(i%4)*0.7,-3.52,1.9+Math.floor(i/4)*0.75);
   f.rotation.y=(i%3-1)*0.35;}
 box(5.4,0.55,11,M.grass,-6.9,-3.95,3.6); box(5.4,0.55,11,M.grass,6.9,-3.95,3.6);
-for(const sx of[-1,1]) for(let i=0;i<8;i++){
-  const rr=0.30+(i%3)*0.13;
-  const r=new THREE.Mesh(new THREE.DodecahedronGeometry(rr,0),M.rockD);
-  r.position.set(sx*(2.45+(i%2)*0.4),-3.95+rr*0.45,1.2+i*1.05); r.scale.setScalar(0.8);
-  r.rotation.set(i,i*1.4,0); r.castShadow=true; r.receiveShadow=true; scene.add(r);}
 // flat wall prop (simple start) + gravity wedge, slide in/out
 const flatGrp=new THREE.Group(); scene.add(flatGrp);
 box(4.6,4.4,0.42,M.concreteD,0,-1.25,0,flatGrp,0.05);   // base sits on apron y=-3.45

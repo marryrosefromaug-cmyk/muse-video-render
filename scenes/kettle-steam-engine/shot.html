@@ -93,8 +93,8 @@ const M={
   wood:std(0xffffff,0.85,0,{map:woodT}), tile:std(0xffffff,0.55,0.08,{map:tileT}),
   glass:std(0xbfe6f2,0.1,0.4,{transparent:true,opacity:0.34,side:THREE.DoubleSide}),
   steam:std(0xffffff,1,0,{transparent:true,opacity:0.5,depthWrite:false}),
-  flame:std(0xd94e04,0.5,0,{emissive:0xff5500,emissiveIntensity:3.2,transparent:true,opacity:0.96}),
-  flameCore:std(0xff9a1a,0.5,0,{emissive:0xff8800,emissiveIntensity:3.4,transparent:true,opacity:0.97}),
+  flame:new THREE.MeshBasicMaterial({color:0xe85d04,transparent:true,opacity:0.95}),
+  flameCore:new THREE.MeshBasicMaterial({color:0xffa51f,transparent:true,opacity:0.97}),
   glowRed:std(0xe8322a,0.4,0.1,{emissive:0xa3120c,emissiveIntensity:1.0}),
   glowOrange:std(0xff8a2a,0.4,0.1,{emissive:0xb34a00,emissiveIntensity:1.0}),
   glowBlue:std(0x7fd4ff,0.3,0.1,{emissive:0x1c6f9e,emissiveIntensity:0.9}),
@@ -203,7 +203,7 @@ cyl(0.95,1.05,0.24,M.iron,0,0,0,burner);
 cyl(0.72,0.72,0.1,M.steelDark,0,0.16,0,burner);
 const flames=[];
 for(let i=0;i<9;i++){ const a=i/9*Math.PI*2;
-  const f=new THREE.Mesh(new THREE.ConeGeometry(0.12,0.62,12),i%2?M.flame:M.flameCore);
+  const f=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.55,12),i%2?M.flame:M.flameCore);
   f.position.set(Math.cos(a)*0.66,0.42,Math.sin(a)*0.66); f.castShadow=false;
   f.userData.ph=i*1.37; burner.add(f); flames.push(f); }
 const flameC=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.7,14),M.flameCore);
@@ -297,7 +297,7 @@ const crosshead=box(0.34,0.42,0.42,M.brass,0,CRANK.y,0,machine,0.05);
 // crosshead guide rails (attached supports)
 const guideG=new THREE.Group(); machine.add(guideG);
 for(const dy of[-0.34,0.34]) tubeBetween(V3(0.95,CRANK.y+dy,0),V3(2.0,CRANK.y+dy,0),0.045,M.steelDark,guideG);
-box(0.18,1.7,0.5,M.iron,1.45,2.15,0,guideG);
+box(0.14,1.7,0.4,M.iron,1.72,2.15,0,guideG);
 
 // flywheel + crank (face camera, spokes readable, hub pulley for belt)
 const flyG=new THREE.Group(); flyG.position.set(FLY.x,FLY.y,0); machine.add(flyG);
@@ -324,7 +324,7 @@ sph(0.001,M.brass,0,-10,0,machine); // placeholder keeps material warm
 // governor: spindle, hinged arms, balls, sleeve, linkage to throttle, pulley+belt
 const govG=new THREE.Group(); govG.position.set(GOV.x,0,0.15); machine.add(govG);
 box(0.7,0.18,0.7,M.iron,0,3.86,0,govG);
-tubeBetween(V3(GOV.x-0.3,3.86,0.15),V3(GOV.x-0.3,1.3,0.15),0.07,M.iron,machine);
+const govSupport=tubeBetween(V3(GOV.x-0.3,3.86,0.15),V3(GOV.x-0.3,1.3,0.15),0.07,M.iron,machine);
 const govPulley=cyl(0.26,0.26,0.16,M.steelDark,0,4.08,0.2,govG,24); govPulley.rotation.x=Math.PI/2;
 const spindle=cyl(0.05,0.05,1.65,M.steel,0,4.72,0,govG);
 const govTop=sph(0.1,M.brass,0,5.58,0,govG);
@@ -409,8 +409,8 @@ const KEYS=[
  {t:T.race,     name:'race',    tx:1.35,ty:3.4,d:9.6,az:-18,dy:1.6,f:43.5,driftAz:1.25,tr:0.6},
  {t:T.governor, name:'governor',tx:GOV.x,ty:4.35,d:8.8,az:-24,dy:1.5,f:43.5,driftAz:1.1,tr:0.68},
  {t:T.seventeen,name:'hero',    tx:0.0,ty:3.9,d:11.6,az:17,dy:1.7,f:43.5,driftAz:-1.0,tr:0.75},
- {t:T.giant,    name:'giant',   tx:0.0,ty:3.7,d:12.0,az:23,dy:1.6,f:44,driftAz:-1.1,tr:0.72},
- {t:T.refuses,  name:'payoff',  tx:0.0,ty:3.6,d:12.6,az:27,dy:1.55,f:44,driftAz:-1.45,tr:0.85,driftD:0.1},
+ {t:T.giant,    name:'giant',   tx:0.0,ty:3.7,d:12.8,az:23,dy:1.6,f:44,driftAz:-1.1,tr:0.72},
+ {t:T.refuses,  name:'payoff',  tx:0.0,ty:3.6,d:13.4,az:27,dy:1.55,f:44,driftAz:-1.45,tr:0.85,driftD:0.1},
 ];
 window.__cues=KEYS.map(k=>({t:+k.t.toFixed(2),name:k.name,pose:k.name}));
 function driftPose(k,dt){ const dd=(k.driftD!==undefined?k.driftD:-0.15)*dt;
@@ -530,7 +530,7 @@ function update(t){
   conRod.visible=e.crank>0.02;
   conRod.userData.set(V3(crossPos.x,crossPos.y,0.3),pin);
   // governor: balls outward with speed, sleeve rises, linkage squeezes throttle
-  govG.visible=e.gov>0.02; govG.scale.setScalar(Math.max(0.001,0.6+0.4*e.gov));
+  govG.visible=e.gov>0.02; govSupport.visible=govG.visible; govG.scale.setScalar(Math.max(0.001,0.6+0.4*e.gov));
   const govSpin=th*2.58; // small pulley faster: ratio 0.34/0.26 visual ~ belt speed shared
   const ballAng=lerp(0.32,1.02,clamp01(w/7.2))*e.gov+0.05;
   const sleeveY=lerp(4.42,4.86,clamp01(w/7.2));
@@ -560,7 +560,7 @@ function update(t){
   pressArrows.forEach((a,i)=>{ a.visible=threat>0.05;
     const ang=-0.7+i*0.7, org=V3(KX,KY+0.1,0.75);
     a.userData.set(org,org.clone().add(V3(Math.sin(ang)*0.62,Math.cos(ang)*0.55,0))); });
-  pushArrow.visible=t>T.pipe&&t<LE(6)+0.5;
+  pushArrow.visible=t>T.piston-0.3&&t<LE(6)+0.5;
   pushArrow.userData.set(V3(pistonX-0.62,CYL.y+0.68,0.55),V3(pistonX-0.22,CYL.y+0.68,0.55));
   // steam particles by origin/beat
   const leakAmt=sstep(T.leaks-0.25,T.hisses,t)*(1-sstep(T.pipe-0.2,T.piston,t))
@@ -591,11 +591,11 @@ function update(t){
   // hero droplet -> ghost cloud expansion
   droplet.visible=e.hero>0.03;
   droplet.scale.setScalar(Math.max(0.001,e.hero)); droplet.scale.y*=1.35;
-  droplet.position.y=4.35+Math.sin(t*2.2)*0.06;
+  droplet.position.set(KX+1.15,4.55+Math.sin(t*2.2)*0.06,1.0);
   ghostCloud.visible=e.hero>0.03;
-  ghostCloud.scale.setScalar(Math.max(0.001,0.25+0.95*e.hero));
+  ghostCloud.scale.setScalar(Math.max(0.001,0.22+0.78*e.hero));
   ghostCloud.rotation.y=Math.sin(t*0.5)*0.12;
-  ghostCloud.children.forEach(s2=>s2.material.opacity=0.52*e.hero);
+  ghostCloud.children.forEach(s2=>s2.material.opacity=0.36*e.hero);
   window.__audit={t:+t.toFixed(2),press:+press.toFixed(2),speed:+w.toFixed(2),
     lidY:+lid.position.y.toFixed(3),pistonX:+pistonX.toFixed(3),
     crossX:+crossPos.x.toFixed(3),pinX:+pin.x.toFixed(3),pinY:+pin.y.toFixed(3),

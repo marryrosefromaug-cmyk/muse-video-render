@@ -1,0 +1,187 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>Why Does Your Pen Cap Have a Hole?</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block}#gl{position:absolute;left:-30000px;top:0}
+@font-face{font-family:Anton;src:url(build/anton-latin-400-normal.woff2)}@font-face{font-family:Mont;src:url(build/montserrat-latin-800-normal.woff2)}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Pen cap 18s, See Through engine inspiration, own teal/amber twist. Original topic. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:18.0,width:1080,height:1920,voiceOffset:0.3};
+const clamp01=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+let LINES=[],SEQ=[];
+{const r=await fetch('build/words.json');const d=await r.json();LINES=d.lines.map(l=>l.split(/\s+/));let wi=0;
+LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++];SEQ.push({li,k,w,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});}));}
+const WT=(li,k)=>SEQ.find(s=>s.li===li&&s.k===k).t0;
+// L0 Why does your pen cap have a hole? L1 Not a moulding flaw.
+// L2 If a child swallows that cap, this vent can still let air pass.
+// L3 Under ISO 11540, vented caps must pass at least eight litres of air every minute.
+// L4 So the tiny hole buys breathing time. L5 The hole is a spare airway.
+const T={hole:WT(0,7),not:WT(1,0),child:WT(2,2),swallows:WT(2,3),vent:WT(2,7),air:WT(2,11),pass:WT(2,12),
+iso:WT(3,1),eight:WT(3,9),litres:WT(3,10),minute:WT(3,14),tiny:WT(4,2),breathing:WT(4,5),spare:WT(5,4),airway:WT(5,5)};
+const CUES=[{name:'hook',t:0},{name:'negation',t:T.not},{name:'vent',t:T.vent},{name:'air',t:T.air},
+{name:'hero',t:T.eight},{name:'breathing',t:T.breathing},{name:'payoff',t:T.spare}];
+window.__cues=CUES;window.__info={fps:30,duration:CFG.duration,frames:540,width:1080,height:1920,words:53};
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0a1a2e);scene.fog=new THREE.Fog(0x0a1a2e,26,50);
+{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=0.55;}
+const camera=new THREE.PerspectiveCamera(42,CFG.width/CFG.height,0.05,90);
+const out=document.getElementById('out'),octx=out.getContext('2d');
+let W=1080,H=1920;
+function setSize(s){W=Math.round(CFG.width*s);H=Math.round(CFG.height*s);const rs=parseFloat(Q.get('rs')||'0.75');
+renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);out.width=W;out.height=H;}
+setSize(parseFloat(Q.get('scale')||'1'));
+scene.add(new THREE.HemisphereLight(0xbfe3ff,0x1a2a3a,0.9));
+const key=new THREE.DirectionalLight(0xfff1dd,2.6);key.position.set(6,10,7);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-9;key.shadow.camera.right=9;key.shadow.camera.top=9;key.shadow.camera.bottom=-9;scene.add(key);
+const rim=new THREE.DirectionalLight(0xffb347,1.5);rim.position.set(-7,4,-6);scene.add(rim);
+const fill=new THREE.PointLight(0x2ee6c8,18,32);fill.position.set(-5,2,7);scene.add(fill);
+const std=(c,r=0.6,m=0.1,e={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...e});
+function canvasTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);
+const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
+const deskT=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#14344a';g.fillRect(0,0,w,h);
+for(let i=0;i<2600;i++){g.fillStyle=`rgba(${20+((i*13)%40)},${70+((i*7)%50)},${95+((i*11)%50)},0.25)`;g.fillRect((i*61)%w,(i*107)%h,3,3);}});
+const paperT=canvasTex(512,640,(g,w,h)=>{g.fillStyle='#f7f3e8';g.fillRect(0,0,w,h);
+g.fillStyle='#d94f3d';g.fillRect(56,0,3,h);g.strokeStyle='rgba(90,120,160,0.45)';g.lineWidth=2;
+for(let y=70;y<h;y+=44){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}});
+const M={desk:std(0xffffff,0.9,0,{map:deskT}),paper:std(0xffffff,0.85,0,{map:paperT}),
+capBlue:std(0x1457d9,0.32,0.15),capDark:std(0x0b2f73,0.4,0.1),white:std(0xf4f7fb,0.45,0.05),
+chrome:std(0xd7dee6,0.22,0.95),ink:std(0x10233f,0.35,0.2),
+red:std(0xe8322a,0.4,0.1,{emissive:0xa3120c,emissiveIntensity:0.9}),
+green:std(0x2ee66b,0.35,0.1,{emissive:0x12b84a,emissiveIntensity:1.0}),
+amber:std(0xffb020,0.35,0.1,{emissive:0x9a5f00,emissiveIntensity:0.9}),
+cyan:std(0x35d6ff,0.3,0.1,{emissive:0x0a7fa8,emissiveIntensity:1.1}),
+teal:std(0x18c8b8,0.4,0.1,{emissive:0x077a70,emissiveIntensity:0.8})};
+function mesh(geo,mat,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m;}
+const desk=mesh(new THREE.CylinderGeometry(10,10,0.35,56),M.desk,0,-4.05,-1);scene.add(desk);
+const glow=mesh(new THREE.TorusGeometry(5.0,0.045,10,90),M.teal,0,-3.84,0);glow.rotation.x=Math.PI/2;scene.add(glow);
+const world=new THREE.Group();scene.add(world);
+// notebook grounded on desk
+const note=new THREE.Group();note.position.set(0,-3.82,0.4);note.rotation.y=-0.16;world.add(note);
+note.add(mesh(new RoundedBoxGeometry(6.4,0.16,7.6,2,0.05),M.paper,0,0.08,0));
+for(let i=0;i<9;i++){const ring=mesh(new THREE.TorusGeometry(0.22,0.045,8,20),M.chrome,-3.25,0.16,-3.2+i*0.8);
+ring.rotation.y=Math.PI/2;note.add(ring);}
+// pen lying beside, grounded on notebook
+const pen=new THREE.Group();pen.visible=false;pen.position.set(3.1,-3.55,-0.6);pen.rotation.set(0,0.9,Math.PI/2-0.06);pen.scale.setScalar(0.72);world.add(pen);
+pen.add(mesh(new THREE.CylinderGeometry(0.30,0.34,6.4,28),M.white,0,0,0));
+pen.add(mesh(new THREE.CylinderGeometry(0.31,0.31,1.1,28),M.capBlue,0,2.65,0));
+const tip=mesh(new THREE.ConeGeometry(0.30,1.15,28),M.chrome,0,-3.75,0);tip.rotation.x=Math.PI;pen.add(tip);
+pen.add(mesh(new THREE.SphereGeometry(0.11,14,14),M.ink,0,-4.34,0));
+// HERO cap: vertical, open end down, vent hole in top dome facing camera-up
+const cap=new THREE.Group();cap.position.set(-0.55,-0.55,0.6);cap.rotation.z=0.10;world.add(cap);
+const capMat=M.capBlue.clone();capMat.transparent=true;
+const body=mesh(new THREE.CylinderGeometry(0.98,1.12,5.9,48,1,true),capMat,0,0,0);cap.add(body);
+const dome=mesh(new THREE.SphereGeometry(0.98,48,24,0,Math.PI*2,0,Math.PI/2),capMat,0,2.92,0);cap.add(dome);
+const rimRing=mesh(new THREE.TorusGeometry(1.12,0.13,14,56),M.capDark,0,-2.92,0);rimRing.rotation.x=Math.PI/2;cap.add(rimRing);
+const band=mesh(new THREE.TorusGeometry(1.06,0.06,10,56),M.white,0,-2.35,0);band.rotation.x=Math.PI/2;cap.add(band);
+const collar=mesh(new THREE.CylinderGeometry(1.0,1.02,0.55,48),capMat,0,2.78,0);cap.add(collar);
+// vent hole: dark disc + chrome rim on top of dome
+const holeDisc=mesh(new THREE.CylinderGeometry(0.40,0.40,0.12,28),std(0x020812,0.7,0),0,3.88,0.10);cap.add(holeDisc);
+const holeRim=mesh(new THREE.TorusGeometry(0.42,0.08,12,36),M.chrome,0,3.92,0.10);holeRim.rotation.x=Math.PI/2;cap.add(holeRim);
+// pocket clip down the side
+const clipArm=mesh(new RoundedBoxGeometry(0.26,4.1,0.13,2,0.06),M.chrome,1.12,0.45,0);cap.add(clipArm);
+cap.add(mesh(new RoundedBoxGeometry(0.55,0.5,0.5,2,0.1),M.chrome,1.02,2.62,0));
+const clipFoot=mesh(new RoundedBoxGeometry(0.4,0.55,0.22,2,0.08),M.chrome,1.08,-1.55,0);clipFoot.rotation.z=-0.25;cap.add(clipFoot);
+// inner airway channel (revealed when ghost)
+const channel=mesh(new THREE.CylinderGeometry(0.30,0.30,6.4,24),std(0x35d6ff,0.3,0.1,{emissive:0x0a7fa8,emissiveIntensity:0.7,transparent:true,opacity:0}),0,0.35,0);cap.add(channel);
+// translucent airway tube behind cap (diagram, appears at child beat)
+const tubeMat=std(0xff9d8a,0.5,0,{transparent:true,opacity:0});
+const tube=mesh(new THREE.CylinderGeometry(2.05,2.05,8.6,40,1,true),tubeMat,-0.55,-0.2,-1.15);world.add(tube);
+for(let i=0;i<6;i++){const r=mesh(new THREE.TorusGeometry(2.06,0.07,10,48),tubeMat,-0.55,-3.4+i*1.35,-1.15);
+r.rotation.x=Math.PI/2;world.add(r);}
+// airflow arrows up through hole + particles
+function arrow(mat){const g=new THREE.Group();
+g.add(mesh(new THREE.CylinderGeometry(0.09,0.09,1.0,12),mat,0,0.5,0));
+g.add(mesh(new THREE.ConeGeometry(0.27,0.6,16),mat,0,1.28,0));g.visible=false;world.add(g);return g;}
+const arrUp=arrow(M.cyan),arrUp2=arrow(M.green),arrIn=arrow(M.amber);
+arrIn.rotation.x=Math.PI; // points down into open end
+const puffs=[];
+for(let i=0;i<16;i++){const s=mesh(new THREE.SphereGeometry(0.11,10,10),M.cyan);s.visible=false;world.add(s);puffs.push(s);}
+
+function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
+function pill(g,x,y,text,fs,bg,fg='#fff'){g.font=`800 ${fs}px Mont, sans-serif`;const w=g.measureText(text).width+fs*1.15,h=fs*1.62;
+g.fillStyle=bg;g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,h/2);g.fill();
+g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.fillText(text,x,y+fs*0.04);return w;}
+function captionAt(t){let cur=null;for(const s of SEQ)if(t>=s.t0-0.03)cur=s;
+if(!cur)return null;const ln=LINES[cur.li];const start=Math.floor(cur.k/3)*3;
+return{words:ln.slice(start,start+3),active:cur.k-start};}
+function drawOverlay(t){
+const g=octx;const u=W/1080;
+const hookA=1-sstep(T.child-0.3,T.child+0.3,t);
+if(hookA>0.01){g.save();g.globalAlpha=hookA;
+pill(g,W/2,150*u,'JUST A MOULDING HOLE?',54*u,'#e8322a');
+g.font=`${88*u}px Anton, sans-serif`;g.textAlign='center';g.textBaseline='middle';
+g.lineWidth=14*u;g.strokeStyle='rgba(0,0,0,0.85)';
+g.strokeText('WHY DOES YOUR PEN CAP',W/2,264*u);g.fillStyle='#fff';g.fillText('WHY DOES YOUR PEN CAP',W/2,264*u);
+g.strokeText('HAVE A HOLE?',W/2,360*u);g.fillStyle='#ffc21c';g.fillText('HAVE A HOLE?',W/2,360*u);
+g.restore();}
+// red circle on vent hole: hook + vent beat
+const circA=Math.max(hookA,sstep(T.vent-0.25,T.vent+0.2,t)*(1-sstep(T.iso,T.iso+0.5,t)));
+if(circA>0.01){cap.updateMatrixWorld();
+const hp=new THREE.Vector3(0,3.9,0).applyMatrix4(cap.matrixWorld).applyMatrix4(world.matrixWorld);
+const[hx,hy]=project(hp);
+g.save();g.globalAlpha=circA;g.strokeStyle='#ff2d20';g.lineWidth=13*u;
+g.beginPath();g.arc(hx,hy,(105+10*Math.sin(t*7))*u,0,7);g.stroke();g.restore();}
+// hero number pill pops on "eight"
+const heroA=sstep(T.eight,T.eight+0.18,t)*(1-sstep(T.tiny-0.25,T.tiny+0.3,t));
+if(heroA>0.01){const pop=1+0.35*Math.exp(-Math.max(0,t-T.eight)*7);
+g.save();g.globalAlpha=heroA;g.translate(W/2,600*u);g.scale(pop,pop);
+pill(g,0,0,'8 LITRES A MINUTE',66*u,'#128a43');
+pill(g,0,118*u,'ISO 11540 TEST',40*u,'#0d2b3d');g.restore();}
+const lab=(text,x,y,a,bg='#0d2b3d')=>{if(a>0.01){g.save();g.globalAlpha=a;pill(g,x*u,y*u,text,46*u,bg);g.restore();}};
+lab('VENT HOLE',790,760,sstep(T.vent,T.vent+0.3,t)*(1-sstep(T.iso-0.2,T.iso+0.3,t)));
+lab('AIR STILL PASSES',540,470,sstep(T.air,T.air+0.3,t)*(1-sstep(T.iso-0.2,T.iso+0.3,t)));
+lab('SPARE AIRWAY',540,560,sstep(T.spare,T.spare+0.3,t));
+const cap2=captionAt(t);
+if(cap2&&t>T.not-0.05){g.font=`${76*u}px Anton, sans-serif`;g.textAlign='left';g.textBaseline='middle';
+const words=cap2.words.map(w=>w.replace(/[.,?]/g,'').toUpperCase());
+const widths=words.map(w=>g.measureText(w).width);const gap=26*u;
+const total=widths.reduce((a,b)=>a+b,0)+gap*(words.length-1);let x=(W-total)/2;const y=H-250*u;
+words.forEach((w,i)=>{g.lineWidth=15*u;g.strokeStyle='rgba(0,0,0,0.9)';g.strokeText(w,x,y);
+g.fillStyle=i===cap2.active?'#ffc21c':'#ffffff';g.fillText(w,x,y);x+=widths[i]+gap;});}
+}
+function drawFrame(t){
+ const ghost=sstep(T.vent-0.4,T.air,t)*(1-sstep(T.breathing,T.spare,t)*0.55);
+ capMat.opacity=lerp(1,0.30,ghost);
+ capMat.color.setHex(ghost>0.5?0x1b7f96:0x1457d9);
+ channel.material.opacity=0.85*ghost;
+ const tubeA=sstep(T.child,T.swallows+0.4,t)*(1-sstep(T.iso-0.2,T.iso+0.6,t));
+ tubeMat.opacity=0.13*tubeA;tube.visible=tubeA>0.01;
+ const breathe=1+0.03*Math.sin(t*3.2)*sstep(T.air,T.pass,t);
+ cap.scale.set(breathe,1,breathe);
+ cap.rotation.z=0.10+0.05*Math.sin(t*1.1);cap.rotation.x=0.34+0.04*Math.sin(t*0.9);
+ cap.position.y=-0.55+0.14*Math.sin(t*1.4)+0.35*sstep(T.spare,CFG.duration,t);
+ world.rotation.y=lerp(-0.30,0.36,sstep(0,CFG.duration,t))+0.05*Math.sin(t*0.9);
+ world.position.y=0.10*Math.sin(t*1.25);
+ const flow=t>T.air-0.3;
+ arrUp.visible=arrUp2.visible=flow;
+ arrIn.visible=t>T.vent-0.2;
+ const bob=0.22*Math.sin(t*6);
+ arrUp.position.set(-1.05,3.15+bob,0.7);arrUp.scale.setScalar(1.05+0.15*Math.sin(t*8));
+ arrUp2.position.set(-0.05,3.35-bob,0.7);arrUp2.scale.setScalar(0.9+0.15*Math.cos(t*8));
+ arrIn.position.set(-0.55,-4.35+0.2*Math.sin(t*6+2),0.7);
+ puffs.forEach((s,i)=>{s.visible=flow;
+  if(flow){const ph=((t*0.55+i/16)%1);
+   s.position.set(-0.55+Math.sin(i*2.4+t*3)*0.35*(0.4+ph),lerp(-3.4,5.6,ph),0.65);
+   s.scale.setScalar(0.7+ph*1.5);}});
+ const push=lerp(15.6,13.0,sstep(T.vent,T.eight,t))+lerp(0,1.9,sstep(T.spare,CFG.duration,t));
+ const ang=lerp(-0.15,0.20,sstep(0,CFG.duration,t))+0.035*Math.sin(t*0.8);
+ camera.position.set(Math.sin(ang)*push,lerp(3.4,2.2,sstep(T.child,T.eight,t))+0.28*Math.sin(t*0.7),Math.cos(ang)*push);
+ camera.lookAt(-0.3,0.1,0);
+ renderer.render(scene,camera);
+ octx.fillStyle='#0a1a2e';octx.fillRect(0,0,W,H);
+ octx.drawImage(glc,0,0,W,H);
+ drawOverlay(t);
+}
+window.__frame=f=>{drawFrame(f/CFG.fps);return out.toDataURL('image/jpeg',0.92);};
+await Promise.all([document.fonts.load('80px Anton'),document.fonts.load('800 50px Mont')]);await document.fonts.ready;
+drawFrame(0);window.__ready=true;
+</script></body></html>

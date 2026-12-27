@@ -302,7 +302,7 @@ for(const hx of[-0.62,0.62]){const grip=cyl(0.105,0.105,0.42,M.grip,hx,0,0,handl
   for(let gi=0;gi<4;gi++){const rib=new THREE.Mesh(new THREE.TorusGeometry(0.108,0.016,8,24),M.steelDark);
     rib.position.set(hx-0.14+gi*0.095,0,0); rib.rotation.y=Math.PI/2; handleG.add(rib);}
   sph(0.085,M.redDark,hx+(hx<0?-0.23:0.23),0,0,handleG);}
-cyl(0.11,0.13,0.3,M.redDark,0,-0.18,0,handleG);
+cyl(0.11,0.13,0.22,M.redDark,0,-0.14,0,handleG); // hub bottom = handleY-0.25
 // cooling fins (grow in)
 const finsG=new THREE.Group(); pumpG.add(finsG);
 const finMeshes=[];
@@ -637,13 +637,27 @@ function update(t){
   const colH=Math.max(0.08,2.72-(pistonY+0.15));
   airColumn.scale.y=colH; airColumn.position.y=pistonY+0.15+colH/2;
   airColumn.material.opacity=0.25+0.4*press;
-  // handle follows rod; shrinks away as motor arrives
-  const handleY=pistonY+1.55;
+  // V3 HANDLE TRAVEL LIMIT (user-caught defect): V2 rod offset 1.55 put the
+  // handle at y=2.30 at bottom stroke, BELOW the barrel cap top (2.93), so
+  // grips sat inside the barrel sides. Rod length is now 2.66: piston min
+  // 0.75 -> handle min 3.41, grip bottom 3.30, hub bottom 3.16, all clearly
+  // above cap top 2.93, with visible rod between cap and hub at every point.
+  // Handle Y still derived from piston Y, so direction/speed never diverge.
+  const CAP_TOP=2.93, ROD_LEN=2.66;
+  const handleY=pistonY+ROD_LEN;
+  // handle is removed as the motor arrives: shrinks in place above the cap
+  // over the first half of the motor transition, never sinks into the barrel
+  const eHandle=clamp01(eMotor*2);
   handleG.position.y=handleY;
-  handleG.scale.setScalar(Math.max(0.001,1-eMotor));
-  handleG.visible=eMotor<0.95;
+  handleG.scale.setScalar(Math.max(0.001,1-eHandle));
+  handleG.visible=eHandle<0.95;
   rod.userData.set(V3(0,pistonY+0.15,0),V3(0,handleY-0.1,0));
-  rod.visible=eMotor<0.95;
+  rod.scale.x=rod.scale.z=Math.max(0.001,1-eHandle);
+  rod.visible=eHandle<0.95;
+  window.__handleAudit={t:+t.toFixed(3),pistonY:+pistonY.toFixed(3),
+    handleY:+handleY.toFixed(3),capTop:CAP_TOP,
+    gripBottom:+(handleY-0.105).toFixed(3),hubBottom:+(handleY-0.25).toFixed(3),
+    rodVisibleAboveCap:+(handleY-0.25-CAP_TOP).toFixed(3),eMotor:+eMotor.toFixed(3)};
 
   // motor / flywheel / belt / crank rod
   motorG.scale.setScalar(Math.max(0.001,eMotor)); motorG.visible=eMotor>0.02;

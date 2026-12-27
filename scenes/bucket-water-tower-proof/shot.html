@@ -414,21 +414,53 @@ const CUES=[
  {t:T.finalTower-0.55,pose:'PAYOFF',name:'payoff'},
 ];
 window.__cues=CUES.map(c=>({t:+c.t.toFixed(2),name:c.name,pose:c.pose}));
-const easeOutBack=u=>{const c=1.15;const back=1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);
-  const cubic=1-Math.pow(1-u,3); return cubic*0.72+back*0.28;};
+/* V3 camera (user 2026-12-27: "Camera movement hoti rahy visual VO k hisab sy
+   kbhi tez kbhi slow", baqi ok): camera kabhi sust khara nahi.
+   Har beat: cue par TEZ reframing (0.55s smootherstep, spoken word tak
+   pohanchta hai), phir poori beat SLOW drift — push-in ya pull-back +
+   halka orbit + look pan named object ki taraf. Drift end framing V2 pose
+   ke barabar ya us se wide hai taake house/tank crop na ho. */
+const DRIFT={ // d0->d1 distance factor, orb degrees, dy, look shift (x,y)
+ HOOK:  {d0:0.96,d1:1.04,orb:-4.0,dy:0.25,lx:0.00,ly:0.25}, // bucket hero close, lift par pull-back
+ GROUND:{d0:1.05,d1:0.98,orb: 3.5,dy:-0.05,lx:-0.20,ly:-0.10}, // tap trickle ki taraf push
+ STAND: {d0:1.00,d1:1.05,orb:-3.0,dy:0.40,lx:0.00,ly:0.35}, // raise ke sath oopar uthna
+ BEND:  {d0:1.05,d1:0.97,orb: 4.0,dy:-0.10,lx:-0.10,ly:-0.20}, // wooden legs par push
+ STEEL: {d0:1.06,d1:1.00,orb:-3.5,dy:0.20,lx:0.00,ly:0.10}, // braces orbit
+ LEAK:  {d0:1.06,d1:0.98,orb: 3.0,dy:-0.05,lx:0.20,ly:-0.15}, // joints/leak par tez push
+ SEAL:  {d0:1.05,d1:1.00,orb:-3.0,dy:0.05,lx:0.35,ly:-0.05}, // house ki taraf pan
+ SECRET:{d0:1.05,d1:0.99,orb: 5.0,dy:0.30,lx:-0.10,ly:0.20}, // height samjhate slow orbit
+ TEN:   {d0:1.06,d1:0.97,orb:-4.0,dy:0.25,lx:0.00,ly:0.15}, // 1 BAR hero push
+ TOWN:  {d0:0.99,d1:1.06,orb: 3.5,dy:0.15,lx:0.15,ly:0.00}, // towns wide pull-back
+ PUMP:  {d0:1.05,d1:0.98,orb:-3.5,dy:-0.10,lx:0.20,ly:-0.20}, // pump/pipes push
+ PAYOFF:{d0:0.98,d1:1.08,orb: 5.0,dy:0.35,lx:0.00,ly:0.15}, // slow pull-back orbit, loop
+};
+const smoother=u=>{u=clamp01(u);return u*u*u*(u*(u*6-15)+10);};
+function camState(poseName,u){ // u 0..1 beat ke andar slow drift
+  const pose=POSE[poseName],dr=DRIFT[poseName];
+  const e=0.65*u+0.35*smoother(u); // velocity kabhi zero nahi, ends soft
+  const l=pose.l.clone(); l.x+=dr.lx*e; l.y+=dr.ly*e;
+  const off=pose.p.clone().sub(pose.l);
+  off.multiplyScalar(lerp(dr.d0,dr.d1,e));
+  off.applyAxisAngle(V3(0,1,0),dr.orb*e*Math.PI/180);
+  const p=l.clone().add(off); p.y+=dr.dy*e;
+  return{p,l};
+}
 function camAt(t){
-  let i=-1;for(let j=0;j<CUES.length;j++)if(t>=CUES[j].t)i=j;
-  const cur=i>=0?POSE[CUES[i].pose]:POSE.HOOK;
-  const prev=i>0?POSE[CUES[i-1].pose]:POSE.HOOK;
-  const t0=i>=0?CUES[i].t:0, nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
-  const dur=Math.max(0.35,Math.min(0.65,(nextT-t0)*0.45));
-  const u=clamp01((t-t0)/dur),e=easeOutBack(u);
-  const p=prev.p.clone().lerp(cur.p,e),l=prev.l.clone().lerp(cur.l,e);
-  p.y+=Math.sin(clamp01(u)*Math.PI)*0.10;
-  const hold=clamp01((t-t0-dur)/Math.max(0.2,nextT-t0-dur));
-  p.z-=hold*0.16;p.x+=Math.sin((t-t0)*0.8)*hold*0.09;p.y+=Math.sin((t-t0)*0.6+0.8)*hold*0.04;
-  const pulse=i>=0?Math.exp(-Math.max(0,t-t0-dur*0.8)*4.5):0;
-  return{p,l,f:44,pulse,target:cur.l,roll:Math.sin(t*0.5)*0.003};
+  let i=0;for(let j=0;j<CUES.length;j++)if(t>=CUES[j].t)i=j;
+  const t0=CUES[i].t, nextT=i+1<CUES.length?CUES[i+1].t:CFG.duration;
+  const trans=i===0?0:0.55; // tez reframing, cue spoken word se 0.5s pehle
+  let p,l;
+  if(trans>0&&t<t0+trans){
+    const a=camState(CUES[i-1].pose,1),b=camState(CUES[i].pose,0);
+    const e=smoother((t-t0)/trans);
+    p=a.p.lerp(b.p,e); l=a.l.lerp(b.l,e);
+    p.y+=Math.sin(e*Math.PI)*0.08; // halka arc, jhatka nahi
+  }else{
+    const u=clamp01((t-t0-trans)/Math.max(0.2,nextT-t0-trans));
+    ({p,l}=camState(CUES[i].pose,u));
+  }
+  const pulse=Math.exp(-Math.max(0,t-t0-trans*0.8)*4.5);
+  return{p,l,f:44,pulse,target:POSE[CUES[i].pose].l,roll:Math.sin(t*0.5)*0.003};
 }
 function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
 let curH=0.4, curLeaks=0;

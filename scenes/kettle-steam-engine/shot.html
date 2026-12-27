@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>A Kettle Is a Steam Engine. A Bad One.</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block;background:#000}
+#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Kettle -> steam engine evolution. Locked captions. Only hero 1,700x. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:0,width:1080,height:1920,voiceOffset:0.4};
+const RENDER=Q.has('render');
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+const smoother=u=>{u=clamp01(u);return u*u*u*(u*(u*6-15)+10);};
+let LINES=[],SEQ=[];
+{ const r=await fetch('build/words.json'); const d=await r.json();
+  LINES=d.lines.map(l=>l.split(/\s+/)); let wi=0;
+  LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++]; if(s)SEQ.push({li,k,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});})); }
+CFG.duration=Math.ceil((SEQ.at(-1).t1+1.4)*2)/2;
+const FRAMES=Math.round(CFG.duration*CFG.fps);
+const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
+const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
+// 0 Your0 kettle1 is2 already3 a4 steam5 engine6. A7 bad8 one9.
+// 1 Heat0 makes1 steam2 pressure3 lifts4 the5 lid6 and7 it8 rattles9.
+// 2 Seal0 the1 lid2 and3 that4 trapped5 steam6 starts7 pushing8 much9 harder10.
+// 3 But0 pressure1 with2 nowhere3 to4 go5 only6 leaks7 hisses8 and9 threatens10.
+// 4 Give0 steam1 a2 pipe3 and4 aim5 its6 push7 at8 a9 piston10.
+// 5 Now0 each1 puff2 shoves3 the4 piston5 then6 dies7 exhausted8.
+// 6 A0 valve1 lets2 steam3 in4 then5 out6 so7 the8 piston9 keeps10 dancing11.
+// 7 Connect0 a1 rod2 and3 crank4 and5 straight6 pushes7 become8 turning9 power10.
+// 8 Add0 a1 heavy2 flywheel3 and4 momentum5 smooths6 every7 weak8 dead9 spot10.
+// 9 But0 too1 much2 steam3 makes4 the5 whole6 engine7 race8 dangerously9 fast10.
+// 10 Spinning0 governor1 balls2 fly3 outward4 and5 squeeze6 the7 steam8 valve9 shut10.
+// 11 At0 ordinary1 pressure2 boiling3 water4 expands5 about6 seventeen7 hundred8 times9 into10 steam11.
+// 12 That0 kettle1 was2 hiding3 a4 giant5 waiting6 to7 push8.
+// 13 Same0 steam1 same2 push3. Now4 the5 bad6 engine7 refuses8 to9 stop10.
+const T={bad:WT(0,8),steam:WT(1,2),lifts:WT(1,4),rattles:WT(1,9),seal:WT(2,0),
+ trapped:WT(2,4),harder:WT(2,10),leaks:WT(3,7),hisses:WT(3,8),threatens:WT(3,10),
+ pipe:WT(4,3),piston:WT(4,10),shoves:WT(5,3),dies:WT(5,7),valve:WT(6,1),
+ rod:WT(7,2),crank:WT(7,4),turning:WT(7,9),flywheel:WT(8,3),momentum:WT(8,5),
+ race:WT(9,8),fast:WT(9,10),governor:WT(10,1),outward:WT(10,4),squeeze:WT(10,6),
+ seventeen:WT(11,7),giant:WT(12,5),refuses:WT(13,8)};
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12; renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x2e4a56);
+scene.fog=new THREE.Fog(0x2e4a56,18,42);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.45; }
+const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,90);
+const out=document.getElementById('out'), octx=out.getContext('2d');
+let W=720,H=1280;
+function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
+  const rs=parseFloat(Q.get('rs')||'0.75');
+  renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);
+  out.width=W; out.height=H; }
+function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+const tileT=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#3d6b74';g.fillRect(0,0,w,h);
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){const v=86+((x*13+y*29)%26);
+    g.fillStyle=`rgb(${v-24},${v+34},${v+40})`;g.fillRect(x*64+3,y*64+3,58,58);
+    g.fillStyle='rgba(255,255,255,0.10)';g.fillRect(x*64+3,y*64+3,58,10);}});
+tileT.repeat.set(4,3);
+const woodT=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#7c5233';g.fillRect(0,0,w,h);
+  for(let i=0;i<70;i++){g.strokeStyle=`rgba(${50+(i*7)%40},${30+(i*5)%26},16,0.55)`;
+    g.lineWidth=2+(i%3);g.beginPath();g.moveTo(0,i*8);
+    g.bezierCurveTo(w*0.3,i*8+6,w*0.6,i*8-6,w,i*8+3);g.stroke();}
+  for(let i=0;i<6;i++){g.fillStyle='rgba(40,24,12,0.8)';g.fillRect(0,i*86,w,4);}});
+woodT.repeat.set(3,2);
+const metalT=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#b9c2c7';g.fillRect(0,0,w,h);
+  for(let i=0;i<4200;i++){const v=160+((i*19)%70);g.fillStyle=`rgba(${v},${v+6},${v+10},0.5)`;
+    g.fillRect((i*61)%w,(i*113)%h,9,2);}
+  for(let i=0;i<26;i++){g.fillStyle='rgba(90,70,50,0.16)';
+    g.fillRect((i*97)%w,0,3,h);}});
+const std=(c,r=0.6,m=0.1,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
+const M={
+  teal:std(0x146b7a,0.32,0.55), tealDark:std(0x0d4a56,0.4,0.5),
+  red:std(0xc93327,0.38,0.35), copper:std(0xb87333,0.3,0.95),
+  brass:std(0xc9973f,0.32,0.95), steel:std(0xffffff,0.34,0.9,{map:metalT}),
+  steelDark:std(0x3d454d,0.48,0.85), iron:std(0x2c3138,0.55,0.8),
+  black:std(0x1c1f24,0.6,0.4), cream:std(0xf3e9d2,0.7,0.05),
+  wood:std(0xffffff,0.85,0,{map:woodT}), tile:std(0xffffff,0.55,0.08,{map:tileT}),
+  glass:std(0xbfe6f2,0.1,0.4,{transparent:true,opacity:0.34,side:THREE.DoubleSide}),
+  steam:std(0xffffff,1,0,{transparent:true,opacity:0.5,depthWrite:false}),
+  flame:std(0xd94e04,0.5,0,{emissive:0xff5500,emissiveIntensity:3.2,transparent:true,opacity:0.96}),
+  flameCore:std(0xff9a1a,0.5,0,{emissive:0xff8800,emissiveIntensity:3.4,transparent:true,opacity:0.97}),
+  glowRed:std(0xe8322a,0.4,0.1,{emissive:0xa3120c,emissiveIntensity:1.0}),
+  glowOrange:std(0xff8a2a,0.4,0.1,{emissive:0xb34a00,emissiveIntensity:1.0}),
+  glowBlue:std(0x7fd4ff,0.3,0.1,{emissive:0x1c6f9e,emissiveIntensity:0.9}),
+  glowGreen:std(0x2ee66b,0.4,0.1,{emissive:0x12b84a,emissiveIntensity:0.9}),
+  leaf:std(0x3e7d3a,0.9,0), leaf2:std(0x57964c,0.9,0),
+  white:std(0xffffff,0.5,0.05),
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
+  const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=28){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,26,20),mat);
+  m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+function tubeBetween(a,b,r,mat,parent){
+  const d=b.clone().sub(a), len=d.length();
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,16),mat);
+  m.position.copy(a).addScaledVector(d,0.5);
+  m.quaternion.setFromUnitVectors(V3(0,1,0),d.normalize());
+  m.castShadow=true; parent.add(m); return m; }
+function dynTube(r,mat,parent){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,16),mat);
+  m.castShadow=true; parent.add(m);
+  m.userData.set=(a,b)=>{const d=b.clone().sub(a);m.scale.y=Math.max(0.001,d.length());
+    m.position.copy(a).addScaledVector(d,0.5);
+    m.quaternion.setFromUnitVectors(V3(0,1,0),d.normalize());};
+  return m; }
+function arrowDyn(r,mat,parent){
+  const g=new THREE.Group(); parent.add(g);
+  const shaft=dynTube(r,mat,g);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(r*2.7,r*7.5,16),mat);
+  cone.castShadow=true; g.add(cone);
+  g.userData.set=(a,b)=>{shaft.userData.set(a,b);
+    const d=b.clone().sub(a).normalize();
+    cone.position.copy(b).addScaledVector(d,r*3.2);
+    cone.quaternion.setFromUnitVectors(V3(0,1,0),d);};
+  return g; }
+
+scene.add(new THREE.HemisphereLight(0xdff2ff,0x4a3a2a,1.05));
+const sun=new THREE.DirectionalLight(0xfff1da,3.0);
+sun.position.set(-6,10,8); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-9; sun.shadow.camera.right=9;
+sun.shadow.camera.top=11; sun.shadow.camera.bottom=-3; sun.shadow.bias=-0.0004; sun.shadow.radius=5;
+scene.add(sun);
+const fill=new THREE.PointLight(0xffd9a8,16,26,1.8); fill.position.set(5,5,7); scene.add(fill);
+const fireLight=new THREE.PointLight(0xff7722,10,9,1.8); fireLight.position.set(-1.7,1.3,1.6); scene.add(fireLight);
+const focusLight=new THREE.PointLight(0xffffff,0,11,1.9); scene.add(focusLight);
+
+// ---------- kitchen / workshop world ----------
+const wall=box(30,16,0.3,M.tile,0,5.4,-3.4); wall.castShadow=false;
+const floor=box(30,0.25,16,M.wood,0,-0.13,1.5); floor.castShadow=false;
+const counter=box(11.5,0.32,3.6,M.wood,0,0.86,-0.4,scene,0.05);
+box(11.5,0.85,0.25,M.tealDark,0,0.42,1.28);
+for(let i=0;i<5;i++){ box(1.7,0.62,0.08,std(0x12525f,0.55,0.3),-4.4+i*2.2,0.42,1.43);
+  sph(0.055,M.brass,-4.4+i*2.2,0.42,1.5); }
+// window left with daylight panes
+const winG=new THREE.Group(); winG.position.set(-4.7,5.6,-3.15); scene.add(winG);
+box(2.5,3.4,0.12,M.cream,0,0,0,winG);
+for(const dx of[-0.58,0.58])for(const dy of[-0.82,0.82]){
+  const p=box(1.02,1.48,0.06,std(0xbfe2f2,0.25,0.1,{emissive:0x6fa8c8,emissiveIntensity:0.55}),dx,dy,0.06,winG);
+  p.castShadow=false; }
+// shelf right with jars (no text)
+box(3.6,0.14,0.8,M.wood,3.9,6.15,-2.95);
+for(let i=0;i<5;i++){ const j=cyl(0.24,0.26,0.62+((i*37)%3)*0.16,
+  std([0xd9a441,0xb8573f,0x7a9a4e,0xc9c2b4,0x8a5a7a][i],0.45,0.15),2.55+i*0.68,6.55+((i*37)%3)*0.08,-2.95);
+  cyl(0.2,0.2,0.09,M.steelDark,j.position.x,j.position.y+0.36+((i*37)%3)*0.08,-2.95); }
+// hanging utensils + lamp (background life, gentle sway)
+const swayG=new THREE.Group(); swayG.position.set(4.6,8.4,-2.6); scene.add(swayG);
+for(let i=0;i<3;i++){ cyl(0.02,0.02,1.1,M.steelDark,-0.5+i*0.5,-0.55,0,swayG);
+  sph(0.17,M.copper,-0.5+i*0.5,-1.22,0,swayG).scale.y=0.55; }
+const lampG=new THREE.Group(); lampG.position.set(0.4,9.3,0.6); scene.add(lampG);
+cyl(0.025,0.025,1.5,M.black,0,-0.75,0,lampG);
+const shade=new THREE.Mesh(new THREE.ConeGeometry(0.62,0.55,28,1,true),
+  std(0xc93327,0.45,0.4,{side:THREE.DoubleSide})); shade.position.y=-1.7; shade.castShadow=true; lampG.add(shade);
+sph(0.16,std(0xffe6a8,0.4,0,{emissive:0xffc44d,emissiveIntensity:2.0}),0,-1.92,0,lampG).castShadow=false;
+// foreground plant leaves corners (depth layer, never covers hero centre)
+const plants=[];
+for(const sx of[-1,1]){ const g=new THREE.Group(); g.position.set(sx*5.7,-0.15,3.9); g.scale.setScalar(0.85); scene.add(g);
+  cyl(0.42,0.32,0.7,std(0xa85a3c,0.85,0),0,0.35,0,g);
+  for(let i=0;i<7;i++){ const lf=sph(0.42,i%2?M.leaf:M.leaf2,Math.sin(i*2.4)*0.4,1.0+((i*29)%5)*0.22,Math.cos(i*2.4)*0.3,g);
+    lf.scale.set(0.55,1.25,0.22); lf.rotation.z=Math.sin(i*2.4)*0.6; }
+  g.userData.sx=sx; plants.push(g); }
+// dust motes in window light
+const motes=[];
+for(let i=0;i<26;i++){ const d=sph(0.028,M.glowOrange,0,0,0,scene); d.castShadow=false;
+  d.userData={ph:(i*0.618)%1,x:-5+((i*53)%90)/10,y:2+((i*37)%55)/10}; motes.push(d); }
+
+// ---------- machine layout ----------
+const KX=-1.85, KY=2.55;              // kettle centre
+const CYL={x:0.55,y:3.05,r:0.52,len:1.9};   // horizontal cylinder
+const CRANK={x:2.35,y:3.05,r:0.42,rod:1.55}; // crank centre, radius, rod length
+const FLY={x:2.35,y:3.05,R:1.28};
+const GOV={x:1.15,y:5.05};
+const machine=new THREE.Group(); scene.add(machine);
+// base platform grows with machine
+const base=box(7.6,0.28,2.5,std(0x4a4238,0.6,0.5),0.1,1.16,0,machine,0.06);
+for(const dx of[-3.4,-1.2,1.2,3.4]) cyl(0.09,0.11,0.24,M.steelDark,0.1+dx,0.95,0.95,machine);
+
+// burner + flames under kettle
+const burner=new THREE.Group(); burner.position.set(KX,1.3,0); machine.add(burner);
+cyl(0.95,1.05,0.24,M.iron,0,0,0,burner);
+cyl(0.72,0.72,0.1,M.steelDark,0,0.16,0,burner);
+const flames=[];
+for(let i=0;i<9;i++){ const a=i/9*Math.PI*2;
+  const f=new THREE.Mesh(new THREE.ConeGeometry(0.12,0.62,12),i%2?M.flame:M.flameCore);
+  f.position.set(Math.cos(a)*0.66,0.42,Math.sin(a)*0.66); f.castShadow=false;
+  f.userData.ph=i*1.37; burner.add(f); flames.push(f); }
+const flameC=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.7,14),M.flameCore);
+flameC.position.y=0.52; flameC.castShadow=false; burner.add(flameC);
+
+// kettle: teal enamel + red band identity, copper spout, black handle
+const kettle=new THREE.Group(); kettle.position.set(KX,KY,0); machine.add(kettle);
+{ const pts=[]; const prof=[[0.02,-0.95],[0.78,-0.95],[1.02,-0.72],[1.12,-0.25],[1.08,0.28],[0.88,0.68],[0.58,0.88],[0.52,0.95]];
+  prof.forEach(p=>pts.push(new THREE.Vector2(p[0],p[1])));
+  const body=new THREE.Mesh(new THREE.LatheGeometry(pts,40),M.teal);
+  body.castShadow=true; body.receiveShadow=true; kettle.add(body); }
+const band=cyl(1.13,1.13,0.2,M.red,0,-0.28,0,kettle,40);
+const band2=cyl(1.0,1.05,0.12,M.brass,0,0.52,0,kettle,40);
+// rivets on band (boiler evolution detail, always attached)
+for(let i=0;i<14;i++){ const a=i/14*Math.PI*2;
+  sph(0.045,M.brass,Math.cos(a)*1.14,-0.28,Math.sin(a)*1.14,kettle); }
+// spout: curved copper segments from body up-left, mouth open
+const spoutPts=[V3(-0.82,0.05,0),V3(-1.28,0.32,0),V3(-1.52,0.78,0),V3(-1.58,1.18,0)];
+for(let i=0;i<spoutPts.length-1;i++)
+  tubeBetween(spoutPts[i],spoutPts[i+1],0.17-i*0.025,M.copper,kettle);
+const spoutMouth=cyl(0.15,0.13,0.12,M.steelDark,-1.58,1.24,0,kettle);
+// handle: arc over top, grips clear of lid travel (placement limit)
+const handle=new THREE.Mesh(new THREE.TorusGeometry(0.78,0.075,14,36,Math.PI),M.black);
+handle.position.set(0.12,0.72,0); handle.rotation.z=0.12; handle.castShadow=true; kettle.add(handle);
+sph(0.11,M.steelDark,-0.64,0.74,0,kettle); sph(0.11,M.steelDark,0.66,0.86,0,kettle);
+// lid group: disc + knob, rattles/lifts but never flies off or hits handle
+const lid=new THREE.Group(); lid.position.set(0,0.98,0); kettle.add(lid);
+cyl(0.56,0.6,0.13,M.steel,0,0.05,0,lid,36);
+cyl(0.34,0.44,0.16,M.tealDark,0,0.18,0,lid,32);
+sph(0.14,M.red,0,0.36,0,lid);
+// seal clamp (line 2): two arms + screw over lid, attached to body lugs
+const clamp=new THREE.Group(); kettle.add(clamp);
+for(const sx of[-1,1]){ box(0.16,0.95,0.16,M.red,sx*0.68,0.8,0.42,clamp);
+  sph(0.1,M.brass,sx*0.68,0.38,0.42,clamp); }
+box(1.52,0.15,0.18,M.red,0,1.3,0.42,clamp);
+cyl(0.07,0.07,0.34,M.brass,0,1.44,0.42,clamp);
+const clampWheel=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.04,10,24),M.red);
+clampWheel.rotation.x=Math.PI/2; clampWheel.position.set(0,1.66,0.42); clampWheel.castShadow=true; clamp.add(clampWheel);
+// gauge on kettle front (no numerals): rim, face, needle, ticks
+const gauge=new THREE.Group(); gauge.position.set(0.55,0.18,1.02); gauge.rotation.x=-0.18; kettle.add(gauge);
+cyl(0.34,0.34,0.12,M.brass,0,0,0,gauge,32).rotation.x=Math.PI/2;
+cyl(0.29,0.29,0.13,M.cream,0,0,0.01,gauge,32).rotation.x=Math.PI/2;
+for(let i=0;i<7;i++){ const a=Math.PI*0.78-i*(Math.PI*1.05/6);
+  box(0.035,0.1,0.02,i>4?M.red:M.steelDark,Math.cos(a)*0.21,Math.sin(a)*0.21,0.085,gauge).rotation.z=a-Math.PI/2; }
+const needle=box(0.04,0.26,0.02,M.red,0,0.09,0.09,gauge);
+needle.geometry.translate(0,0,0);
+const needlePivot=new THREE.Group(); needlePivot.position.set(0,0,0.09); gauge.add(needlePivot);
+needle.position.set(0,0.1,0); needlePivot.add(needle);
+sph(0.045,M.steelDark,0,0,0.1,gauge);
+// heat glow shell under kettle (grows with heat)
+const heatGlow=sph(1.16,std(0xff5a1a,0.6,0,{transparent:true,opacity:0,emissive:0xcc3300,emissiveIntensity:1.4,depthWrite:false}),0,-0.55,0,kettle);
+heatGlow.scale.y=0.62; heatGlow.castShadow=false;
+
+// pipe kettle -> cylinder (grows line 4), throttle valve on pipe (governor)
+const pipeG=new THREE.Group(); machine.add(pipeG);
+const pipeSegs=[
+ tubeBetween(V3(KX+0.95,KY+0.55,0),V3(-0.55,3.62,0),0.13,M.copper,pipeG),
+ tubeBetween(V3(-0.55,3.62,0),V3(CYL.x-0.55,3.62,0),0.13,M.copper,pipeG),
+ tubeBetween(V3(CYL.x-0.55,3.62,0),V3(CYL.x-0.55,CYL.y+0.42,0),0.13,M.copper,pipeG)];
+for(const p of[V3(KX+0.95,KY+0.55,0),V3(-0.55,3.62,0),V3(CYL.x-0.55,3.62,0)])
+  sph(0.19,M.brass,p.x,p.y,p.z,pipeG);
+const throttle=new THREE.Group(); throttle.position.set(0.05,3.62,0); pipeG.add(throttle);
+cyl(0.2,0.2,0.3,M.brass,0,0,0,throttle).rotation.z=Math.PI/2;
+const throttleDisc=cyl(0.15,0.15,0.05,M.red,0,0,0.12,throttle); throttleDisc.rotation.x=Math.PI/2;
+cyl(0.045,0.045,0.42,M.steelDark,0,0.3,0,throttle);
+
+// cylinder (glass cutaway) + end caps + supports, piston inside attached to rod
+const cylG=new THREE.Group(); cylG.position.set(CYL.x,CYL.y,0); machine.add(cylG);
+const barrel=cyl(CYL.r,CYL.r,CYL.len,M.glass,0,0,0,cylG,36); barrel.rotation.z=Math.PI/2; barrel.castShadow=false;
+for(const sx of[-1,1]){ const cap=cyl(CYL.r+0.09,CYL.r+0.09,0.18,M.tealDark,sx*(CYL.len/2),0,0,cylG,36);
+  cap.rotation.z=Math.PI/2;
+  for(let i=0;i<6;i++){ const a=i/6*Math.PI*2;
+    sph(0.045,M.brass,sx*(CYL.len/2+0.1),Math.cos(a)*(CYL.r-0.05),Math.sin(a)*(CYL.r-0.05),cylG); } }
+for(const sx of[-0.65,0.65]){ box(0.2,1.55,0.5,M.iron,sx,-1.05,0,cylG);
+  box(0.55,0.16,0.8,M.iron,sx,-1.8,0,cylG); }
+// steam glow inside cylinder (pressure side)
+const cylGlow=cyl(CYL.r-0.06,CYL.r-0.06,1,std(0xffc98a,0.6,0,{transparent:true,opacity:0.0,emissive:0xcc7722,emissiveIntensity:0.7,depthWrite:false}),0,0,0,cylG,28);
+cylGlow.rotation.z=Math.PI/2; cylGlow.castShadow=false;
+// valve chest above cylinder + sliding valve rod (timed to crank)
+const valveG=new THREE.Group(); valveG.position.set(CYL.x,CYL.y+0.78,0); machine.add(valveG);
+box(1.25,0.42,0.62,M.tealDark,0,0,0,valveG,0.07);
+box(1.35,0.12,0.72,M.brass,0,0.27,0,valveG);
+for(const sx of[-0.42,0.42]) tubeBetween(V3(sx,-0.2,0),V3(sx,-0.62,0),0.09,M.copper,valveG);
+const valveRod=cyl(0.05,0.05,1.15,M.steel,0.95,0,0,valveG); valveRod.rotation.z=Math.PI/2;
+const exhaustPipe=tubeBetween(V3(-0.62,0.1,0),V3(-1.05,0.75,-0.25),0.1,M.copper,valveG);
+// piston + piston rod + crosshead (exact slider-crank in update)
+const piston=cyl(CYL.r-0.045,CYL.r-0.045,0.24,M.red,0,0,0,machine,36); piston.rotation.z=Math.PI/2;
+const pistonRing=cyl(CYL.r-0.02,CYL.r-0.02,0.07,M.steelDark,0,0,0,machine,36); pistonRing.rotation.z=Math.PI/2;
+const pistonRod=dynTube(0.07,M.steel,machine);
+const crosshead=box(0.34,0.42,0.42,M.brass,0,CRANK.y,0,machine,0.05);
+// crosshead guide rails (attached supports)
+const guideG=new THREE.Group(); machine.add(guideG);
+for(const dy of[-0.34,0.34]) tubeBetween(V3(0.95,CRANK.y+dy,0),V3(2.0,CRANK.y+dy,0),0.045,M.steelDark,guideG);
+box(0.18,1.7,0.5,M.iron,1.45,2.15,0,guideG);
+
+// flywheel + crank (face camera, spokes readable, hub pulley for belt)
+const flyG=new THREE.Group(); flyG.position.set(FLY.x,FLY.y,0); machine.add(flyG);
+const rim=new THREE.Mesh(new THREE.TorusGeometry(FLY.R,0.17,18,56),M.iron);
+rim.castShadow=true; flyG.add(rim);
+const rimBand=new THREE.Mesh(new THREE.TorusGeometry(FLY.R,0.185,10,56),M.red);
+rimBand.scale.z=0.42; rimBand.castShadow=true; flyG.add(rimBand);
+for(let i=0;i<6;i++){ const sp=box(0.13,FLY.R*2-0.22,0.13,M.steelDark,0,0,0,flyG);
+  sp.rotation.z=i*Math.PI/6; }
+cyl(0.3,0.3,0.42,M.brass,0,0,0,flyG,28).rotation.x=Math.PI/2;
+const hubPulley=cyl(0.34,0.34,0.2,M.steelDark,0,0,0.34,flyG,28); hubPulley.rotation.x=Math.PI/2;
+const crankArm=box(0.16,CRANK.r+0.24,0.14,M.red,0,0,0.3,flyG);
+crankArm.geometry.translate(0,(CRANK.r+0.24)/2-0.12,0);
+const crankPin=sph(0.11,M.brass,0,CRANK.r,0.3,flyG);
+// flywheel support A-frame + bearing (never floating)
+const flySupport=new THREE.Group(); machine.add(flySupport);
+for(const sx of[-1,1]) tubeBetween(V3(FLY.x+sx*0.95,1.3,-0.35),V3(FLY.x,FLY.y,-0.35),0.11,M.iron,flySupport);
+sph(0.2,M.brass,FLY.x,FLY.y,-0.35,flySupport);
+box(2.3,0.2,0.7,M.iron,FLY.x,1.28,-0.35,flySupport);
+// connecting rod crosshead -> crank pin (dynamic, both ends attached)
+const conRod=dynTube(0.085,M.steel,machine);
+sph(0.001,M.brass,0,-10,0,machine); // placeholder keeps material warm
+
+// governor: spindle, hinged arms, balls, sleeve, linkage to throttle, pulley+belt
+const govG=new THREE.Group(); govG.position.set(GOV.x,0,0.15); machine.add(govG);
+box(0.7,0.18,0.7,M.iron,0,3.86,0,govG);
+tubeBetween(V3(GOV.x-0.3,3.86,0.15),V3(GOV.x-0.3,1.3,0.15),0.07,M.iron,machine);
+const govPulley=cyl(0.26,0.26,0.16,M.steelDark,0,4.08,0.2,govG,24); govPulley.rotation.x=Math.PI/2;
+const spindle=cyl(0.05,0.05,1.65,M.steel,0,4.72,0,govG);
+const govTop=sph(0.1,M.brass,0,5.58,0,govG);
+const govSleeve=cyl(0.13,0.13,0.3,M.brass,0,4.55,0,govG);
+const govArms=[dynTube(0.04,M.steelDark,govG),dynTube(0.04,M.steelDark,govG)];
+const govLinks=[dynTube(0.03,M.steelDark,govG),dynTube(0.03,M.steelDark,govG)];
+const govBalls=[sph(0.21,M.red,0,0,0,govG),sph(0.21,M.red,0,0,0,govG)];
+const govLinkage=dynTube(0.035,M.brass,machine);
+// belt flywheel hub pulley -> governor pulley + moving dashes (ratio: small pulley faster)
+const beltL=dynTube(0.045,M.black,machine), beltR=dynTube(0.045,M.black,machine);
+const beltDashes=[];
+for(let i=0;i<10;i++){ const d=box(0.16,0.05,0.05,M.cream,0,-10,0,machine); d.castShadow=false;
+  d.userData.ph=i/10; beltDashes.push(d); }
+
+// pressure arrows inside kettle (leak/threat beat) + push arrow at piston
+const pressArrows=[arrowDyn(0.045,M.glowRed,scene),arrowDyn(0.045,M.glowRed,scene),arrowDyn(0.045,M.glowRed,scene)];
+const pushArrow=arrowDyn(0.05,M.glowOrange,scene);
+// steam particles: spout/lid/leak/exhaust origins by beat, rise + expand + curl
+const steamDots=[];
+for(let i=0;i<44;i++){ const m=std(0xffffff,1,0,{transparent:true,opacity:0.5,depthWrite:false});
+  const d=sph(0.12,m,0,-10,0,scene); d.castShadow=false;
+  d.userData={ph:(i*0.618)%1,seed:i*1.73}; steamDots.push(d); }
+// pipe flow dots kettle -> cylinder (valve beat onward)
+const flowDots=[];
+for(let i=0;i<16;i++){ const d=sph(0.055,M.glowBlue,0,-10,0,scene); d.castShadow=false;
+  d.userData.ph=i/16; flowDots.push(d); }
+// hero expansion: droplet + giant ghost cloud (line 11)
+const droplet=sph(0.19,std(0x4db8e8,0.15,0.3,{transparent:true,opacity:0.9}),KX+0.2,4.35,0.9,scene);
+droplet.scale.y=1.35;
+const ghostCloud=new THREE.Group(); ghostCloud.position.set(0.35,4.75,-1.15); scene.add(ghostCloud);
+for(let i=0;i<9;i++){ const s=sph(0.75+((i*29)%4)*0.22,
+  std(0xdceef7,1,0,{transparent:true,opacity:0.5,depthWrite:false}),
+  Math.sin(i*2.39)*1.35,Math.cos(i*1.71)*0.55,Math.sin(i*1.13)*0.4,ghostCloud);
+  s.castShadow=false; }
+
+// ---------- physics profiles ----------
+function pressureAt(t){ // 0..1.15 gauge pressure story
+  let p=0.12+0.35*sstep(0.2,T.rattles,t);
+  p=lerp(p,0.82,sstep(T.seal,T.harder,t));
+  p=lerp(p,1.05,sstep(T.leaks-0.4,T.threatens,t));
+  p=lerp(p,0.62,sstep(T.pipe,T.piston+0.5,t));       // pipe gives steam a job
+  p=lerp(p,0.95,sstep(T.race-0.8,T.fast,t));          // racing
+  p=lerp(p,0.72,sstep(T.outward,T.squeeze+0.9,t));    // governor squeezes
+  return p+Math.sin(t*7)*0.015;
+}
+function speedAt(t){ // flywheel rad/s: gradual spin-up, race, governor steady, coast never abrupt
+  let w=0;
+  w=lerp(w,2.6,sstep(T.crank,T.turning+1.2,t));
+  w=lerp(w,3.4,sstep(T.flywheel,T.momentum+1.4,t));
+  w=lerp(w,7.2,sstep(T.race-0.7,T.fast+0.4,t));
+  w=lerp(w,4.1,sstep(T.outward+0.2,T.squeeze+1.5,t));
+  return w;
+}
+const ANG=[]; { let a=0; const step=0.05;
+  for(let tt=0;tt<=CFG.duration+step;tt+=step){ ANG.push(a); a+=speedAt(tt+step/2)*step; } }
+function angleAt(t){ const step=0.05, i=Math.min(ANG.length-2,Math.max(0,Math.floor(t/step)));
+  return lerp(ANG[i],ANG[i+1],clamp01((t-i*step)/step)); }
+function evoAt(t){ return {
+  clamp:sstep(T.seal-0.35,T.seal+0.7,t),
+  pipe:sstep(T.pipe-0.45,T.pipe+0.75,t),
+  piston:sstep(T.piston-0.5,T.piston+0.6,t),
+  valve:sstep(T.valve-0.4,T.valve+0.7,t),
+  crank:sstep(T.rod-0.4,T.crank+0.7,t),
+  fly:sstep(T.flywheel-0.45,T.flywheel+0.8,t),
+  gov:sstep(T.governor-0.45,T.governor+0.8,t),
+  hero:sstep(T.seventeen-0.3,T.seventeen+0.9,t)*(1-sstep(LE(11)+0.6,T.giant+0.5,t)*0.55),
+};}
+
+// ---------- camera: never still, VO tez/slow ----------
+const KEYS=[
+ {t:0,          name:'hook',    tx:KX-0.25,ty:3.15,d:8.6,az:-24,dy:1.25,f:43,driftAz:1.1},
+ {t:T.bad,      name:'bad',     tx:KX-0.25,ty:3.1, d:8.2,az:-15,dy:1.15,f:42.5,driftAz:1.0,tr:0.65},
+ {t:T.lifts,    name:'lid',     tx:KX-0.2,ty:3.45,d:8.4,az:18,dy:1.45,f:43,driftAz:1.05,tr:0.65},
+ {t:T.seal,     name:'seal',    tx:KX-0.2,ty:3.4, d:8.7,az:24,dy:1.5,f:43.5,driftAz:-1.0,tr:0.68},
+ {t:T.leaks,    name:'leak',    tx:KX-0.2,ty:3.3, d:8.5,az:15,dy:1.35,f:43,driftAz:-1.1,tr:0.6},
+ {t:T.pipe,     name:'pipe',    tx:-0.55,ty:3.35,d:8.6,az:-20,dy:1.5,f:44,driftAz:1.05,tr:0.7},
+ {t:T.piston,   name:'piston',  tx:CYL.x,ty:3.15,d:8.0,az:-25,dy:1.4,f:43.5,driftAz:1.1,tr:0.62},
+ {t:T.shoves,   name:'shove',   tx:CYL.x,ty:3.1,d:8.2,az:-16,dy:1.45,f:43.5,driftAz:-1.05,tr:0.62},
+ {t:T.valve,    name:'valve',   tx:CYL.x,ty:3.5,d:8.4,az:19,dy:1.6,f:44,driftAz:-1.0,tr:0.68},
+ {t:T.crank,    name:'crank',   tx:1.55,ty:3.15,d:9.0,az:24,dy:1.5,f:44,driftAz:1.05,tr:0.68},
+ {t:T.flywheel, name:'flywheel',tx:FLY.x,ty:3.25,d:9.2,az:16,dy:1.55,f:44,driftAz:1.1,tr:0.7},
+ {t:T.race,     name:'race',    tx:1.35,ty:3.4,d:9.6,az:-18,dy:1.6,f:43.5,driftAz:1.25,tr:0.6},
+ {t:T.governor, name:'governor',tx:GOV.x,ty:4.35,d:8.8,az:-24,dy:1.5,f:43.5,driftAz:1.1,tr:0.68},
+ {t:T.seventeen,name:'hero',    tx:0.0,ty:3.9,d:11.6,az:17,dy:1.7,f:43.5,driftAz:-1.0,tr:0.75},
+ {t:T.giant,    name:'giant',   tx:0.0,ty:3.7,d:12.0,az:23,dy:1.6,f:44,driftAz:-1.1,tr:0.72},
+ {t:T.refuses,  name:'payoff',  tx:0.0,ty:3.6,d:12.6,az:27,dy:1.55,f:44,driftAz:-1.45,tr:0.85,driftD:0.1},
+];
+window.__cues=KEYS.map(k=>({t:+k.t.toFixed(2),name:k.name,pose:k.name}));
+function driftPose(k,dt){ const dd=(k.driftD!==undefined?k.driftD:-0.15)*dt;
+  return {tx:k.tx+Math.sign(k.driftAz)*0.025*dt,ty:k.ty+0.018*dt,
+    d:Math.max(7.0,k.d+dd),az:k.az+k.driftAz*dt,dy:k.dy-0.04*dt,f:k.f}; }
+function camParamsAt(t){ let i=0; for(let j=0;j<KEYS.length;j++) if(t>=KEYS[j].t) i=j;
+  const k=KEYS[i],nxt=KEYS[i+1];
+  if(nxt){ const tr=nxt.tr||0.68,tStart=nxt.t-tr;
+    if(t>=tStart){ const from=driftPose(k,Math.max(0,tStart-k.t));
+      const u=smoother((t-tStart)/tr),q={};
+      for(const key of['tx','ty','d','az','dy','f']) q[key]=lerp(from[key],nxt[key],u);
+      return {q,phase:'fast',to:nxt.name}; } }
+  return {q:driftPose(k,Math.max(0,t-k.t)),phase:'slow',to:k.name}; }
+function camAt(t){ const {q,phase,to}=camParamsAt(t); const azr=q.az*Math.PI/180;
+  const p=V3(q.tx+q.d*Math.sin(azr),q.ty+q.dy,q.d*Math.cos(azr)), l=V3(q.tx,q.ty,0);
+  let pulse=0; for(const k of KEYS){const dt=t-k.t;
+    if(dt>=-0.1&&dt<1.2) pulse=Math.max(pulse,Math.exp(-Math.max(0,dt)*3.5));}
+  window.__camState={t:+t.toFixed(3),phase,to,tx:+q.tx.toFixed(3),ty:+q.ty.toFixed(3),
+    d:+q.d.toFixed(3),az:+q.az.toFixed(2),dy:+q.dy.toFixed(3),f:+q.f.toFixed(2)};
+  return {p,l,f:q.f,pulse,target:l}; }
+window.__camAt=t=>{const r=camParamsAt(t);return{...r.q,phase:r.phase,to:r.to};};
+const LABELS=[
+ {txt:'PRESSURE',t0:T.trapped,t1:LE(2)+0.7,at:()=>V3(KX+0.55,KY+0.18,1.1),dx:0.1,dy:0.1,big:true},
+ {txt:'PISTON',t0:T.piston,t1:LE(5)+0.7,at:()=>piston.position.clone(),dx:0,dy:-0.1,big:true},
+ {txt:'VALVE',t0:T.valve,t1:LE(6)+0.7,at:()=>V3(CYL.x,CYL.y+0.78,0.4),dx:0,dy:-0.09,big:true},
+ {txt:'FLYWHEEL',t0:T.flywheel,t1:LE(8)+0.7,at:()=>V3(FLY.x,FLY.y+FLY.R,0),dx:0,dy:-0.07,big:true},
+ {txt:'GOVERNOR',t0:T.governor,t1:LE(10)+0.7,at:()=>V3(GOV.x,5.35,0.15),dx:0,dy:-0.08,big:true},
+ {txt:'1,700×',t0:T.seventeen,t1:LE(11)+1.0,at:()=>V3(0.35,4.9,0),dx:0,dy:-0.12,huge:true},
+];
+function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
+window.__project=(x,y,z)=>{const p=project(V3(x,y,z));return[p[0]/W,p[1]/H];};
+
+function update(t){
+  const c=camAt(t); camera.position.copy(c.p); camera.lookAt(c.l);
+  focusLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.4);
+  focusLight.intensity=c.pulse*7;
+  camera.fov=c.f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  window.__pulse=c.pulse;
+  const e=evoAt(t), press=pressureAt(t), w=speedAt(t), th=angleAt(t);
+  // background life
+  swayG.rotation.z=Math.sin(t*0.9)*0.03; lampG.rotation.z=Math.sin(t*0.7+1)*0.022;
+  plants.forEach(g=>g.rotation.z=Math.sin(t*1.1+g.userData.sx)*0.014);
+  motes.forEach(d=>{ const u=((t*0.03+d.userData.ph)%1);
+    d.position.set(d.userData.x+Math.sin(t*0.6+d.userData.ph*20)*0.25,
+      d.userData.y+u*1.6,-1.8+d.userData.ph*1.6);
+    d.material.opacity=0.5; });
+  // burner flames flicker, heat glow with pressure
+  const heat=0.55+0.45*sstep(0,T.rattles,t);
+  flames.forEach(f=>{ const s=heat*(0.82+0.28*Math.sin(t*13+f.userData.ph));
+    f.scale.set(1,Math.max(0.15,s),1); f.position.y=0.32+0.13*s; });
+  flameC.scale.set(1,heat*(0.9+0.18*Math.sin(t*11)),1);
+  fireLight.intensity=7+heat*7+Math.sin(t*12)*1.2;
+  heatGlow.material.opacity=0.16*sstep(T.steam,T.harder,t);
+  // kettle shake grows with trapped pressure, calms when pipe opens
+  const shake=0.012*sstep(T.trapped,T.threatens,t)*(1-e.pipe*0.7)
+    +0.01*sstep(T.race-0.5,T.fast,t)*(1-sstep(T.outward,T.squeeze+1,t));
+  kettle.position.set(KX+Math.sin(t*31)*shake,KY+Math.abs(Math.sin(t*27))*shake*0.7,0);
+  kettle.rotation.z=Math.sin(t*29)*shake*0.55;
+  // lid: lifts gradual with pressure, flutters; clamp pins it (never hits handle arc)
+  const lidLift=(1-e.clamp)*(0.05+0.30*sstep(T.lifts-0.4,T.rattles,t))
+    +e.clamp*0.015;
+  const lidFlut=(1-e.clamp)*(0.02+0.05*sstep(T.lifts,T.rattles,t))*Math.abs(Math.sin(t*16));
+  lid.position.y=0.98+lidLift+lidFlut;
+  lid.rotation.z=(1-e.clamp)*Math.sin(t*15)*0.045*sstep(T.lifts,T.rattles,t);
+  lid.rotation.x=(1-e.clamp)*Math.cos(t*13)*0.03;
+  // clamp grows in, screw wheel turns as it seals
+  clamp.visible=e.clamp>0.02; clamp.scale.set(1,Math.max(0.001,e.clamp),1);
+  clamp.position.y=(1-e.clamp)*0.55;
+  clampWheel.rotation.z=e.clamp*Math.PI*3;
+  // gauge needle: pressure with inertia lag + tiny vibration, no jump
+  const needleA=lerp(2.45,-0.85,clamp01(press/1.12))+Math.sin(t*23)*0.012*press;
+  needlePivot.rotation.z=needleA;
+  // pipe + throttle appear; throttle disc closes under governor squeeze
+  pipeG.visible=e.pipe>0.02;
+  pipeSegs.forEach((s,i)=>{ const u=clamp01(e.pipe*1.6-i*0.3);
+    s.visible=u>0.02; s.scale.x=s.scale.z=Math.max(0.001,u); });
+  const squeeze=sstep(T.outward,T.squeeze+0.9,t);
+  throttleDisc.rotation.y=squeeze*1.25;
+  // cylinder/piston/valve evolution scales (attached, grow in place)
+  cylG.visible=e.piston>0.02; cylG.scale.setScalar(Math.max(0.001,0.55+0.45*e.piston));
+  valveG.visible=e.valve>0.02; valveG.scale.setScalar(Math.max(0.001,0.55+0.45*e.valve));
+  // piston motion: one shove then stall (line5), dancing (line6), slider-crank (line7+)
+  let pistonX;
+  const pin=V3(CRANK.x+CRANK.r*Math.cos(th),CRANK.y+CRANK.r*Math.sin(th),0.3);
+  const crossX=pin.x-Math.sqrt(Math.max(0.05,CRANK.rod*CRANK.rod-(pin.y-CRANK.y)**2));
+  if(t<T.valve-0.4){
+    const shove=sstep(T.shoves-0.25,T.shoves+0.55,t);
+    const settle=Math.exp(-Math.max(0,t-(T.shoves+0.55))*2.2)*Math.sin(Math.max(0,t-(T.shoves+0.55))*9)*0.05;
+    pistonX=lerp(CYL.x-0.55,CYL.x+0.52,shove)+settle*shove;
+  } else if(t<T.rod-0.4){
+    const dance=sstep(T.valve,T.valve+1.0,t);
+    pistonX=CYL.x+Math.sin((t-T.valve)*5.2)*0.5*dance;
+  } else {
+    const blend=sstep(T.rod-0.4,T.crank+0.6,t);
+    const danceX=CYL.x+Math.sin((t-T.valve)*5.2)*0.5;
+    pistonX=lerp(danceX,crossX-0.78,blend); // piston rigidly offset from crosshead
+  }
+  piston.visible=e.piston>0.02; pistonRing.visible=piston.visible;
+  piston.position.set(pistonX,CYL.y,0); pistonRing.position.set(pistonX+0.14,CYL.y,0);
+  const crossPos=V3(pistonX+0.78,CRANK.y,0);
+  crosshead.visible=e.piston>0.02; guideG.visible=e.piston>0.02; crosshead.position.copy(crossPos);
+  pistonRod.visible=e.piston>0.02;
+  pistonRod.userData.set(V3(pistonX+0.14,CYL.y,0),crossPos);
+  // cylinder steam glow on pressure side of piston
+  const glowLen=Math.max(0.05,(pistonX-0.14)-(CYL.x-CYL.len/2));
+  cylGlow.visible=e.piston>0.05;
+  cylGlow.scale.y=glowLen; cylGlow.position.x=(CYL.x-CYL.len/2+glowLen/2)-CYL.x;
+  cylGlow.material.opacity=0.34*clamp01(press)*(t<T.dies||t>T.valve?1:0.25);
+  // valve rod slides in time with crank (eccentric phase), steam in/out
+  valveRod.position.x=0.95+Math.sin(th+Math.PI/2)*0.16*sstep(T.valve,T.crank,t)
+    +Math.sin((t-T.valve)*5.2)*0.1*(1-e.crank)*e.valve;
+  // flywheel/crank: rotation = integrated speed (inertia), appears with crank then heavy
+  flyG.visible=e.crank>0.02||e.fly>0.02; flySupport.visible=flyG.visible;
+  const flyScale=0.72+0.28*Math.max(e.crank,e.fly);
+  flyG.scale.setScalar(Math.max(0.001,flyScale));
+  flyG.rotation.z=th;
+  conRod.visible=e.crank>0.02;
+  conRod.userData.set(V3(crossPos.x,crossPos.y,0.3),pin);
+  // governor: balls outward with speed, sleeve rises, linkage squeezes throttle
+  govG.visible=e.gov>0.02; govG.scale.setScalar(Math.max(0.001,0.6+0.4*e.gov));
+  const govSpin=th*2.58; // small pulley faster: ratio 0.34/0.26 visual ~ belt speed shared
+  const ballAng=lerp(0.32,1.02,clamp01(w/7.2))*e.gov+0.05;
+  const sleeveY=lerp(4.42,4.86,clamp01(w/7.2));
+  govSleeve.position.y=sleeveY;
+  for(let i=0;i<2;i++){ const a=govSpin+i*Math.PI;
+    const top=V3(0,5.5,0);
+    const ball=V3(Math.cos(a)*Math.sin(ballAng)*0.92,5.5-Math.cos(ballAng)*0.92,Math.sin(a)*Math.sin(ballAng)*0.92);
+    govBalls[i].position.copy(ball);
+    govArms[i].userData.set(top,ball);
+    govLinks[i].userData.set(V3(0,sleeveY+0.12,0),ball.clone().lerp(top,0.45));
+  }
+  govLinkage.visible=e.gov>0.05;
+  govLinkage.userData.set(V3(GOV.x,sleeveY,0.35),V3(0.05,3.92,0.12));
+  // belt between hub pulley and governor pulley, dashes move at belt speed
+  const beltOn=e.gov>0.05&&e.fly>0.05;
+  beltL.visible=beltR.visible=beltOn;
+  const bp1=V3(FLY.x-0.3,FLY.y+0.16,0.36), bp2=V3(GOV.x-0.22,4.08,0.36);
+  const bp3=V3(FLY.x+0.3,FLY.y+0.16,0.36), bp4=V3(GOV.x+0.22,4.08,0.36);
+  if(beltOn){ beltL.userData.set(bp1,bp2); beltR.userData.set(bp4,bp3); }
+  beltDashes.forEach(d=>{ d.visible=beltOn; if(!beltOn) return;
+    const u=((angleAt(t)*0.34/2.2)+d.userData.ph)%1; // linear belt travel / loop length
+    let p; if(u<0.5) p=bp1.clone().lerp(bp2,u*2); else p=bp4.clone().lerp(bp3,(u-0.5)*2);
+    d.position.copy(p); d.rotation.z=Math.atan2((u<0.5?bp2.y-bp1.y:bp3.y-bp4.y),
+      (u<0.5?bp2.x-bp1.x:bp3.x-bp4.x)); });
+  // pressure arrows inside kettle on threat beat; push arrow at piston shove
+  const threat=sstep(T.leaks-0.3,T.threatens,t)*(1-sstep(T.pipe,T.piston,t));
+  pressArrows.forEach((a,i)=>{ a.visible=threat>0.05;
+    const ang=-0.7+i*0.7, org=V3(KX,KY+0.1,0.75);
+    a.userData.set(org,org.clone().add(V3(Math.sin(ang)*0.62,Math.cos(ang)*0.55,0))); });
+  pushArrow.visible=t>T.pipe&&t<LE(6)+0.5;
+  pushArrow.userData.set(V3(pistonX-0.62,CYL.y+0.68,0.55),V3(pistonX-0.22,CYL.y+0.68,0.55));
+  // steam particles by origin/beat
+  const leakAmt=sstep(T.leaks-0.25,T.hisses,t)*(1-sstep(T.pipe-0.2,T.piston,t))
+    +0.55*sstep(T.race-0.4,T.fast,t)*(1-squeeze);
+  steamDots.forEach((d,i)=>{ const u=((t*0.42*(0.7+press*0.6)+d.userData.ph)%1);
+    let org,dir,amt;
+    if(i%4===0&&leakAmt>0.25){ org=V3(KX+(i%8<4?-1.05:1.05),KY+0.62,0.25);
+      dir=V3((i%8<4?-1:1)*(1.15-u*0.4),0.55+u*0.9,0.15); amt=leakAmt; }
+    else if(i%4===1&&e.valve>0.4){ org=V3(CYL.x-1.05,CYL.y+1.5,-0.25);
+      dir=V3(-0.35,1.25,0); amt=0.75; }
+    else if(i%4===2){ org=V3(KX-1.58,KY+1.32,0); dir=V3(-0.28,1.45,0); amt=0.55+press*0.5; }
+    else { org=V3(KX,KY+1.12+lidLift,0.15); dir=V3(0.18,1.3,0.1);
+      amt=(1-e.clamp)*(0.45+press*0.6)+leakAmt*0.4; }
+    const curl=Math.sin(u*7+d.userData.seed)*0.16*u;
+    d.position.set(org.x+dir.x*u+curl,org.y+dir.y*u,org.z+dir.z*u+Math.cos(u*6+d.userData.seed)*0.08*u);
+    const sc=(0.55+u*2.6)*clamp01(amt)*(i%4===0&&leakAmt>0.25?1.55:1);
+    d.scale.setScalar(Math.max(0.001,sc));
+    d.material.opacity=0.62*(1-u)*clamp01(amt)*sstep(0,0.12,u);
+    d.visible=amt>0.06; });
+  // flow dots through pipe when valve open (direction kettle -> cylinder)
+  flowDots.forEach(d=>{ const on=e.pipe>0.6&&t>T.pipe;
+    d.visible=on; if(!on) return;
+    const u=((t*0.55+d.userData.ph)%1);
+    let p; if(u<0.38) p=V3(KX+0.95,KY+0.55,0.16).lerp(V3(-0.55,3.62,0.16),u/0.38);
+    else if(u<0.78) p=V3(-0.55,3.62,0.16).lerp(V3(CYL.x-0.55,3.62,0.16),(u-0.38)/0.4);
+    else p=V3(CYL.x-0.55,3.62,0.16).lerp(V3(CYL.x-0.55,CYL.y+0.42,0.16),(u-0.78)/0.22);
+    d.position.copy(p); });
+  // hero droplet -> ghost cloud expansion
+  droplet.visible=e.hero>0.03;
+  droplet.scale.setScalar(Math.max(0.001,e.hero)); droplet.scale.y*=1.35;
+  droplet.position.y=4.35+Math.sin(t*2.2)*0.06;
+  ghostCloud.visible=e.hero>0.03;
+  ghostCloud.scale.setScalar(Math.max(0.001,0.25+0.95*e.hero));
+  ghostCloud.rotation.y=Math.sin(t*0.5)*0.12;
+  ghostCloud.children.forEach(s2=>s2.material.opacity=0.52*e.hero);
+  window.__audit={t:+t.toFixed(2),press:+press.toFixed(2),speed:+w.toFixed(2),
+    lidY:+lid.position.y.toFixed(3),pistonX:+pistonX.toFixed(3),
+    crossX:+crossPos.x.toFixed(3),pinX:+pin.x.toFixed(3),pinY:+pin.y.toFixed(3),
+    rodLen:+Math.hypot(pin.x-crossPos.x,pin.y-crossPos.y).toFixed(3),
+    ballAng:+ballAng.toFixed(2),squeeze:+squeeze.toFixed(2)};
+}
+function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
+  let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
+  const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
+  const nxt=SEQ.find(s=>s.li===li+1);
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
+  const said=inLine.filter(s=>s.t0-0.05<=t);
+  return[li,said.length?said.at(-1).k:-1,true]; }
+function drawOverlay(t){
+  for(const L of LABELS){
+    const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
+    const [ax,ay]=project(L.at());
+    const s=Math.round(H*(L.huge?0.058:L.big?0.034:0.027));
+    octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
+    const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
+    let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;
+    px=Math.max(10,Math.min(W-pw-10,px)); py=Math.max(H*0.205,Math.min(H-ph-H*0.03,py));
+    octx.globalAlpha=a;
+    octx.strokeStyle='rgba(255,255,255,0.75)'; octx.lineWidth=Math.max(2,H*0.0016);
+    octx.beginPath(); octx.moveTo(ax,ay); octx.lineTo(px+pw/2,py+ph/2); octx.stroke();
+    octx.fillStyle='#fff'; octx.beginPath(); octx.arc(ax,ay,Math.max(3,H*0.0035),0,7); octx.fill();
+    octx.fillStyle=L.huge?'rgba(64,28,4,0.92)':'rgba(10,16,24,0.84)';
+    octx.beginPath(); octx.roundRect(px,py,pw,ph,ph/2); octx.fill();
+    octx.strokeStyle=L.huge?'#ffb52a':'rgba(140,220,245,0.9)';
+    octx.lineWidth=Math.max(2,H*(L.huge?0.0026:0.0018)); octx.stroke();
+    octx.fillStyle='#fff'; octx.textBaseline='middle'; octx.textAlign='center';
+    octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
+    octx.globalAlpha=1;
+  }
+  { const fl=t-T.bad;
+    if(fl>=-0.02&&fl<1.15){ const a=sstep(-0.02,0.10,fl)*(1-sstep(0.88,1.15,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.060*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText('A BAD ONE').width>W*0.74&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.42;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText('A BAD ONE',W/2,H*0.315); octx.strokeText('A BAD ONE',W/2,H*0.315);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText('A BAD ONE',W/2,H*0.315);
+      octx.restore(); octx.textAlign='left'; } }
+  const [li,wi,show]=captionAt(t); if(!show||li<0) return;
+  const words=LINES[li]; const chunks=[]; let ci=0;
+  while(ci<words.length){ let n=Math.min(3,words.length-ci);
+    if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
+  const cur=wi<0?chunks[0]:(chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1));
+  const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
+  const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
+  let size=Math.round(H*0.048);
+  const setFont=()=>{octx.font=`${size}px Anton,"Arial Narrow",sans-serif`;};
+  setFont();
+  const sp=()=>octx.measureText(' ').width*2.7;
+  let total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1);
+  while(total>W*0.80&&size>20){ size-=4; setFont();
+    total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1); }
+  octx.textBaseline='middle'; octx.lineJoin='round'; octx.miterLimit=2;
+  let x=W/2-total/2; const y=H*0.145;
+  chunkWords.forEach((wd,n)=>{
+    const k=cur[0]+n, active=(k===wi);
+    const wStart=(SEQ.find(s2=>s2.li===li&&s2.k===k)||{t0:t}).t0;
+    const scale=active?1.07+0.11*Math.exp(-Math.max(0,t-wStart)*9):1.0;
+    octx.save(); octx.translate(x+octx.measureText(wd).width/2,y); octx.scale(scale,scale);
+    octx.textAlign='center';
+    octx.shadowColor=active?'rgba(255,30,30,0.95)':'rgba(220,20,20,0.75)';
+    octx.shadowBlur=size*(active?0.42:0.30); octx.shadowOffsetX=size*0.045; octx.shadowOffsetY=size*0.045;
+    octx.strokeStyle='#000'; octx.lineWidth=size*0.20;
+    octx.strokeText(wd,0,0); octx.strokeText(wd,0,0);
+    octx.shadowColor='transparent'; octx.fillStyle='#fff'; octx.fillText(wd,0,0);
+    octx.restore(); octx.textAlign='left';
+    x+=octx.measureText(wd).width+sp(); });
+}
+const grainC=document.createElement('canvas');
+{ grainC.width=grainC.height=256; const g=grainC.getContext('2d');
+  const img=g.createImageData(256,256);
+  for(let i=0;i<img.data.length;i+=4){ const v=110+((i*2654435761)%90);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
+  g.putImageData(img,0,0); }
+function drawFrame(t){
+  update(t);
+  renderer.setRenderTarget(null); renderer.render(scene,camera);
+  octx.globalAlpha=1;
+  try{ octx.filter='saturate(1.07) contrast(1.05) brightness(1.0)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(8,18,24,${0.18+0.15*(window.__pulse||0)})`);
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
+  { const fi=Math.round(t*CFG.fps), ox=(fi*73)%256, oy=(fi*149)%256;
+    octx.globalAlpha=0.04; octx.globalCompositeOperation='overlay';
+    for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; }
+  const fade=(1-sstep(0,0.12,t));
+  if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
+  drawOverlay(t);
+}
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
+  try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
+setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
+window.__info={fps:CFG.fps,frames:FRAMES,width:CFG.width,height:CFG.height,
+  duration:CFG.duration,voiceOffset:CFG.voiceOffset,estimatedTiming:false};
+window.__frame=(i,type='image/jpeg',q=0.95)=>{drawFrame(i/CFG.fps);return out.toDataURL(type,q);};
+window.__ready=true;
+if(!RENDER){ let t0=parseFloat(Q.get('t')||'1');
+  const loop=now=>{drawFrame((t0+now/1000)%CFG.duration);requestAnimationFrame(loop);};
+  requestAnimationFrame(loop); }
+</script></body></html>

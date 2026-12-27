@@ -273,14 +273,10 @@ sandRing.material=std(0x9a7a52,1,0,{map:sandT,bumpMap:sandT,bumpScale:0.4,transp
 const sandTop=new THREE.Mesh(new THREE.RingGeometry(0.80,1.36,44),M.sand);
 sandTop.rotation.x=-Math.PI/2; sandTop.position.y=1.74; sandTop.receiveShadow=true; potG.add(sandTop);
 const clothG=new THREE.Group(); potG.add(clothG);
-{ const clothGeo=new THREE.ConeGeometry(1.38,0.38,44,3,true);
-  const pos=clothGeo.attributes.position;
-  for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);
-    const a=Math.atan2(z,x); pos.setY(i,pos.getY(i)+Math.sin(a*9)*0.05*(Math.hypot(x,z)/1.42));}
-  clothGeo.computeVertexNormals();
-  const cloth=new THREE.Mesh(clothGeo,M.cloth);
-  cloth.castShadow=true; cloth.receiveShadow=true; clothG.add(cloth);
-  const knot=sph(0.16,M.cloth,0,0.30,0,clothG); knot.scale.y=0.7; }
+{ const clothDisc=cyl(1.30,1.42,0.20,M.cloth,0,0,0,clothG,44);
+  const clothEdge=new THREE.Mesh(new THREE.TorusGeometry(1.38,0.07,10,48),M.cloth);
+  clothEdge.rotation.x=Math.PI/2; clothEdge.position.y=-0.08; clothEdge.castShadow=true; clothG.add(clothEdge);
+  const knot=sph(0.15,M.cloth,0,0.14,0,clothG); knot.scale.y=0.65; }
 // tomatoes + greens inside (visible top, freshness state changes)
 const vegG=new THREE.Group(); potG.add(vegG);
 const vegItems=[];
@@ -290,7 +286,7 @@ for(let i=0;i<6;i++){const a=i/6*Math.PI*2+0.4;
   vegItems.push(tm);}
 sph(0.28,M.tomato,0,0.08,0,vegG);
 for(let i=0;i<7;i++){const a=i/7*Math.PI*2;
-  const lf=sph(0.20,M.green,Math.cos(a)*0.62,-0.05,Math.sin(a)*0.62,vegG);
+  const lf=sph(0.16,M.green,Math.cos(a)*0.50,0.02,Math.sin(a)*0.50,vegG);
   lf.scale.set(1.25,0.4,0.75); lf.rotation.y=-a; vegItems.push(lf);}
 // cold blue glow disc inside rim (blue side of first frame)
 const coldDisc=cyl(0.95,0.95,0.06,std(0x7fd0f2,0.4,0,{transparent:true,opacity:0.5,emissive:0x2a7ab8,emissiveIntensity:0.9}),0,2.30,0,potG,40);
@@ -511,9 +507,9 @@ function update(t){
     const a=p.userData.a+u*1.15;                       // curl as it rises
     const r=1.52+u*0.55;
     p.position.set(Math.cos(a)*r+u*u*1.5,0.55+u*2.9,Math.sin(a)*r*0.92);
-    const sc=(0.55+u*1.35)*clamp01(vapU);
+    const sc=(0.45+u*1.05)*clamp01(vapU);
     p.scale.setScalar(Math.max(0.001,sc));
-    p.material.opacity=0.52*(1-u*0.75)*clamp01(vapU);
+    p.material.opacity=0.38*(1-u*0.75)*clamp01(vapU);
     p.visible=vapU>0.04;
   });
   // pore water dots move radially outward through wall
@@ -530,7 +526,7 @@ function update(t){
   humidPuffs.forEach((p,i)=>{
     p.position.y=p.userData.y+Math.sin(t*0.9+i*1.7)*0.10;
     p.scale.setScalar(0.30+humidU*0.55);
-    p.material.opacity=0.55*humidU;
+    p.material.opacity=0.42*humidU;
   });
   // sparkles fresh
   sparkles.forEach(s=>{

@@ -1,0 +1,750 @@
+{
+ "duration": 127.5,
+ "wpm": 198.1,
+ "voice_span": 125.69,
+ "beats": [
+  {
+   "name": 0,
+   "t0": 0.0,
+   "t1": 8.048,
+   "cue": 0.0
+  },
+  {
+   "name": 1,
+   "t0": 8.048,
+   "t1": 17.482,
+   "cue": 8.528
+  },
+  {
+   "name": 2,
+   "t0": 17.482,
+   "t1": 22.177,
+   "cue": 17.722
+  },
+  {
+   "name": 3,
+   "t0": 22.177,
+   "t1": 28.405,
+   "cue": 23.265
+  },
+  {
+   "name": 4,
+   "t0": 28.405,
+   "t1": 35.155,
+   "cue": 28.645
+  },
+  {
+   "name": 5,
+   "t0": 35.155,
+   "t1": 47.127,
+   "cue": 44.147
+  },
+  {
+   "name": 6,
+   "t0": 47.127,
+   "t1": 66.233,
+   "cue": 50.856
+  },
+  {
+   "name": 7,
+   "t0": 66.233,
+   "t1": 80.141,
+   "cue": 68.153
+  },
+  {
+   "name": 8,
+   "t0": 80.141,
+   "t1": 91.669,
+   "cue": 83.433
+  },
+  {
+   "name": 9,
+   "t0": 91.669,
+   "t1": 107.247,
+   "cue": 96.515
+  },
+  {
+   "name": 10,
+   "t0": 107.247,
+   "t1": 127.5,
+   "cue": 116.197
+  }
+ ],
+ "phrases": [
+  {
+   "text": "Spin wet clothes in",
+   "t0": 0.0,
+   "t1": 1.04
+  },
+  {
+   "text": "a hot box and",
+   "t0": 1.12,
+   "t1": 1.92
+  },
+  {
+   "text": "they come out dry",
+   "t0": 2.0,
+   "t1": 2.88
+  },
+  {
+   "text": "Simple",
+   "t0": 3.096,
+   "t1": 3.576
+  },
+  {
+   "text": "Except that box is",
+   "t0": 3.873,
+   "t1": 4.913
+  },
+  {
+   "text": "quietly collecting the one",
+   "t0": 4.993,
+   "t1": 6.113
+  },
+  {
+   "text": "thing that can burn",
+   "t0": 6.273,
+   "t1": 7.073
+  },
+  {
+   "text": "your house down",
+   "t0": 7.153,
+   "t1": 7.793
+  },
+  {
+   "text": "Start with the drum",
+   "t0": 8.048,
+   "t1": 8.928
+  },
+  {
+   "text": "It tumbles the load",
+   "t0": 9.155,
+   "t1": 10.035
+  },
+  {
+   "text": "so hot air reaches",
+   "t0": 10.115,
+   "t1": 11.235
+  },
+  {
+   "text": "every sleeve",
+   "t0": 11.315,
+   "t1": 12.115
+  },
+  {
+   "text": "instead of baking one",
+   "t0": 12.275,
+   "t1": 13.155
+  },
+  {
+   "text": "wet lump",
+   "t0": 13.315,
+   "t1": 13.795
+  },
+  {
+   "text": "But still air only",
+   "t0": 14.044,
+   "t1": 14.844
+  },
+  {
+   "text": "gets steamy",
+   "t0": 14.924,
+   "t1": 15.644
+  },
+  {
+   "text": "and steamy air dries",
+   "t0": 15.724,
+   "t1": 16.924
+  },
+  {
+   "text": "nothing",
+   "t0": 16.924,
+   "t1": 17.244
+  },
+  {
+   "text": "So a blower pulls",
+   "t0": 17.482,
+   "t1": 18.282
+  },
+  {
+   "text": "room air in and",
+   "t0": 18.282,
+   "t1": 19.082
+  },
+  {
+   "text": "pushes it through",
+   "t0": 19.082,
+   "t1": 19.802
+  },
+  {
+   "text": "Moving air is the",
+   "t0": 20.023,
+   "t1": 20.903
+  },
+  {
+   "text": "real drying tool",
+   "t0": 20.983,
+   "t1": 21.943
+  },
+  {
+   "text": "Now heat it",
+   "t0": 22.177,
+   "t1": 22.955
+  },
+  {
+   "text": "The heating element warms",
+   "t0": 23.105,
+   "t1": 24.385
+  },
+  {
+   "text": "that air before it",
+   "t0": 24.385,
+   "t1": 25.185
+  },
+  {
+   "text": "enters the drum",
+   "t0": 25.185,
+   "t1": 25.985
+  },
+  {
+   "text": "But heat with no",
+   "t0": 26.194,
+   "t1": 26.834
+  },
+  {
+   "text": "off switch keeps climbing",
+   "t0": 26.914,
+   "t1": 28.194
+  },
+  {
+   "text": "So a cycling thermostat",
+   "t0": 28.405,
+   "t1": 29.685
+  },
+  {
+   "text": "watches the exhaust air",
+   "t0": 29.765,
+   "t1": 30.965
+  },
+  {
+   "text": "and switches the heat",
+   "t0": 31.045,
+   "t1": 32.005
+  },
+  {
+   "text": "off and on",
+   "t0": 32.085,
+   "t1": 32.725
+  },
+  {
+   "text": "holding temperature in its",
+   "t0": 32.965,
+   "t1": 34.085
+  },
+  {
+   "text": "working range",
+   "t0": 34.165,
+   "t1": 34.805
+  },
+  {
+   "text": "The warm air picks",
+   "t0": 35.155,
+   "t1": 36.035
+  },
+  {
+   "text": "up water",
+   "t0": 36.035,
+   "t1": 36.435
+  },
+  {
+   "text": "and lint",
+   "t0": 36.595,
+   "t1": 37.315
+  },
+  {
+   "text": "tiny fibres torn from",
+   "t0": 37.395,
+   "t1": 38.595
+  },
+  {
+   "text": "the fabric",
+   "t0": 38.595,
+   "t1": 39.155
+  },
+  {
+   "text": "Let lint collect near",
+   "t0": 39.38,
+   "t1": 40.34
+  },
+  {
+   "text": "heat and fuel sits",
+   "t0": 40.42,
+   "t1": 41.62
+  },
+  {
+   "text": "beside fire",
+   "t0": 41.62,
+   "t1": 42.34
+  },
+  {
+   "text": "So the air passes",
+   "t0": 42.547,
+   "t1": 43.347
+  },
+  {
+   "text": "through a lint screen",
+   "t0": 43.427,
+   "t1": 44.627
+  },
+  {
+   "text": "catching most fibres before",
+   "t0": 44.707,
+   "t1": 45.907
+  },
+  {
+   "text": "they travel deeper",
+   "t0": 46.067,
+   "t1": 46.867
+  },
+  {
+   "text": "Most",
+   "t0": 47.127,
+   "t1": 47.367
+  },
+  {
+   "text": "Not all",
+   "t0": 47.527,
+   "t1": 47.927
+  },
+  {
+   "text": "Fine lint slips past",
+   "t0": 48.136,
+   "t1": 49.416
+  },
+  {
+   "text": "load after load",
+   "t0": 49.576,
+   "t1": 50.296
+  },
+  {
+   "text": "coating the vent duct",
+   "t0": 50.376,
+   "t1": 51.496
+  },
+  {
+   "text": "A narrow",
+   "t0": 51.74,
+   "t1": 52.22
+  },
+  {
+   "text": "fuzzy duct strangles airflow",
+   "t0": 52.22,
+   "t1": 53.66
+  },
+  {
+   "text": "Heat that should leave",
+   "t0": 53.893,
+   "t1": 54.693
+  },
+  {
+   "text": "the house stays inside",
+   "t0": 54.693,
+   "t1": 55.813
+  },
+  {
+   "text": "clothes take longer",
+   "t0": 56.053,
+   "t1": 57.253
+  },
+  {
+   "text": "and the dryer runs",
+   "t0": 57.333,
+   "t1": 58.293
+  },
+  {
+   "text": "hotter for the same",
+   "t0": 58.293,
+   "t1": 59.013
+  },
+  {
+   "text": "job",
+   "t0": 59.093,
+   "t1": 59.493
+  },
+  {
+   "text": "That is why building",
+   "t0": 59.725,
+   "t1": 60.605
+  },
+  {
+   "text": "code caps the duct's",
+   "t0": 60.605,
+   "t1": 61.725
+  },
+  {
+   "text": "specified length at thirty",
+   "t0": 61.725,
+   "t1": 63.325
+  },
+  {
+   "text": "five feet",
+   "t0": 63.325,
+   "t1": 63.725
+  },
+  {
+   "text": "and every elbow eats",
+   "t0": 63.885,
+   "t1": 65.085
+  },
+  {
+   "text": "into that allowance",
+   "t0": 65.085,
+   "t1": 65.965
+  },
+  {
+   "text": "At the outside wall",
+   "t0": 66.233,
+   "t1": 67.273
+  },
+  {
+   "text": "the duct ends at",
+   "t0": 67.273,
+   "t1": 68.073
+  },
+  {
+   "text": "a damper",
+   "t0": 68.073,
+   "t1": 68.713
+  },
+  {
+   "text": "a flap the exhaust",
+   "t0": 68.793,
+   "t1": 69.753
+  },
+  {
+   "text": "pushes open",
+   "t0": 69.833,
+   "t1": 70.473
+  },
+  {
+   "text": "When the dryer stops",
+   "t0": 70.739,
+   "t1": 71.779
+  },
+  {
+   "text": "it falls shut against",
+   "t0": 71.86,
+   "t1": 72.819
+  },
+  {
+   "text": "cold air",
+   "t0": 72.899,
+   "t1": 73.54
+  },
+  {
+   "text": "rain and nesting animals",
+   "t0": 73.7,
+   "t1": 75.139
+  },
+  {
+   "text": "But lint can glue",
+   "t0": 75.38,
+   "t1": 76.26
+  },
+  {
+   "text": "it, or a nest",
+   "t0": 76.34,
+   "t1": 77.14
+  },
+  {
+   "text": "can block it",
+   "t0": 77.3,
+   "t1": 77.94
+  },
+  {
+   "text": "and the chain backs",
+   "t0": 78.02,
+   "t1": 78.9
+  },
+  {
+   "text": "up into the laundry",
+   "t0": 78.9,
+   "t1": 79.62
+  },
+  {
+   "text": "room",
+   "t0": 79.62,
+   "t1": 79.86
+  },
+  {
+   "text": "One last guard remains",
+   "t0": 80.141,
+   "t1": 81.421
+  },
+  {
+   "text": "If temperatures still run",
+   "t0": 81.673,
+   "t1": 82.713
+  },
+  {
+   "text": "away, a thermal fuse",
+   "t0": 82.873,
+   "t1": 84.153
+  },
+  {
+   "text": "cuts the circuit for",
+   "t0": 84.233,
+   "t1": 85.113
+  },
+  {
+   "text": "good",
+   "t0": 85.113,
+   "t1": 85.353
+  },
+  {
+   "text": "It does not reset",
+   "t0": 85.592,
+   "t1": 86.472
+  },
+  {
+   "text": "A dead dryer after",
+   "t0": 86.73,
+   "t1": 87.69
+  },
+  {
+   "text": "a hot cycle can",
+   "t0": 87.77,
+   "t1": 88.81
+  },
+  {
+   "text": "be that fuse reporting",
+   "t0": 88.89,
+   "t1": 90.01
+  },
+  {
+   "text": "that airflow failed first",
+   "t0": 90.09,
+   "t1": 91.45
+  },
+  {
+   "text": "This is not rare",
+   "t0": 91.669,
+   "t1": 92.549
+  },
+  {
+   "text": "In the United States",
+   "t0": 92.835,
+   "t1": 93.875
+  },
+  {
+   "text": "clothes dryers were involved",
+   "t0": 94.035,
+   "t1": 95.635
+  },
+  {
+   "text": "in an estimated four",
+   "t0": 95.715,
+   "t1": 97.715
+  },
+  {
+   "text": "thousand nine hundred home",
+   "t0": 97.715,
+   "t1": 97.955
+  },
+  {
+   "text": "fires a year",
+   "t0": 98.035,
+   "t1": 98.995
+  },
+  {
+   "text": "averaged over twenty twenty",
+   "t0": 99.155,
+   "t1": 100.805
+  },
+  {
+   "text": "one to twenty twenty",
+   "t0": 100.805,
+   "t1": 101.958
+  },
+  {
+   "text": "three",
+   "t0": 101.958,
+   "t1": 102.008
+  },
+  {
+   "text": "The leading factor was",
+   "t0": 102.108,
+   "t1": 102.988
+  },
+  {
+   "text": "failure to clean",
+   "t0": 103.068,
+   "t1": 104.188
+  },
+  {
+   "text": "at thirty one percent",
+   "t0": 104.268,
+   "t1": 105.488
+  },
+  {
+   "text": "from twenty eighteen to",
+   "t0": 105.388,
+   "t1": 106.348
+  },
+  {
+   "text": "twenty twenty",
+   "t0": 106.348,
+   "t1": 107.097
+  },
+  {
+   "text": "So clean the lint",
+   "t0": 107.247,
+   "t1": 107.967
+  },
+  {
+   "text": "screen every load",
+   "t0": 108.127,
+   "t1": 108.927
+  },
+  {
+   "text": "Check the outside flap",
+   "t0": 109.169,
+   "t1": 110.209
+  },
+  {
+   "text": "opens while the dryer",
+   "t0": 110.369,
+   "t1": 111.409
+  },
+  {
+   "text": "runs",
+   "t0": 111.409,
+   "t1": 111.729
+  },
+  {
+   "text": "Have the duct professionally",
+   "t0": 112.002,
+   "t1": 113.202
+  },
+  {
+   "text": "cleaned, because the screen",
+   "t0": 113.282,
+   "t1": 114.642
+  },
+  {
+   "text": "was never the whole",
+   "t0": 114.722,
+   "t1": 115.442
+  },
+  {
+   "text": "story",
+   "t0": 115.522,
+   "t1": 115.922
+  },
+  {
+   "text": "Drum, blower",
+   "t0": 116.197,
+   "t1": 116.837
+  },
+  {
+   "text": "element, thermostat",
+   "t0": 117.077,
+   "t1": 117.957
+  },
+  {
+   "text": "screen, duct",
+   "t0": 118.117,
+   "t1": 118.677
+  },
+  {
+   "text": "damper, fuse",
+   "t0": 118.837,
+   "t1": 119.557
+  },
+  {
+   "text": "they only work as",
+   "t0": 119.877,
+   "t1": 120.517
+  },
+  {
+   "text": "a chain",
+   "t0": 120.517,
+   "t1": 120.837
+  },
+  {
+   "text": "Break the airflow",
+   "t0": 121.206,
+   "t1": 122.166
+  },
+  {
+   "text": "and the box that",
+   "t0": 122.246,
+   "t1": 122.886
+  },
+  {
+   "text": "dries your clothes starts",
+   "t0": 122.966,
+   "t1": 124.006
+  },
+  {
+   "text": "storing heat and fuel",
+   "t0": 124.246,
+   "t1": 125.206
+  },
+  {
+   "text": "together",
+   "t0": 125.286,
+   "t1": 125.606
+  }
+ ],
+ "heroes": {
+  "ft35": 62.605,
+  "n4900": 96.515,
+  "pct31": 104.348
+ },
+ "cues": {
+  "burn": 6.833,
+  "duct": 50.856,
+  "elbow": 64.285,
+  "fallsShut": 72.019,
+  "glue": 76.02,
+  "cuts": 84.233,
+  "ductCleaned": 113.282,
+  "chain": 120.597,
+  "recapNames": [
+   {
+    "w": "Drum",
+    "t": 116.197
+   },
+   {
+    "w": "blower",
+    "t": 116.597
+   },
+   {
+    "w": "element",
+    "t": 117.077
+   },
+   {
+    "w": "thermostat",
+    "t": 117.477
+   },
+   {
+    "w": "screen",
+    "t": 118.117
+   },
+   {
+    "w": "duct",
+    "t": 118.437
+   },
+   {
+    "w": "damper",
+    "t": 118.837
+   },
+   {
+    "w": "fuse",
+    "t": 119.237
+   }
+  ],
+  "thermostatBeatStart": 28.405
+ }
+}

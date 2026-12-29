@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>Your Dryer Is Storing Fuel — stills</title>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{display:block;margin:auto}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<canvas id="out" width="1080" height="1920"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const W=1080,H=1920;
+const out=document.getElementById('out'), ctx=out.getContext('2d');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xbfd9e8);
+const camera=new THREE.PerspectiveCamera(38,W/H,0.1,100);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a63,1.15));
+const sun=new THREE.DirectionalLight(0xfff2dd,2.2); sun.position.set(-6,10,8);
+sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-9;sun.shadow.camera.right=9;sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;
+scene.add(sun);
+const fill=new THREE.DirectionalLight(0xdfeaff,0.5); fill.position.set(7,4,9); scene.add(fill);
+
+const M=(c,r=0.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r,flatShading:true});
+const MAT={
+ wall:M(0xf3e3c2),wall2:M(0xe8d3ac),floor:M(0xb9835a),floor2:M(0xa8744c),
+ white:M(0xf7f7f5,0.5),grey:M(0x9aa3ab,0.6),dark:M(0x3c434a,0.6),steel:M(0xc7ccd1,0.35),
+ duct:M(0xb9c2c9,0.4),lint:M(0xb0aca4,1),red:M(0xd93a2b,0.6),orange:M(0xf07d1a,0.6),
+ blue:M(0x3a7bd5,0.6),teal:M(0x2aa198,0.6),green:M(0x5da85f),grass:M(0x77b255),
+ roof:M(0x8a4b3a),wood:M(0x9c6b43),glass:new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.15,transparent:true,opacity:0.45}),
+ glow:new THREE.MeshStandardMaterial({color:0xff6a00,emissive:0xff5500,emissiveIntensity:2.2,roughness:0.4}),
+ smoke:new THREE.MeshStandardMaterial({color:0xd8d8d8,transparent:true,opacity:0.3,roughness:1}),
+};
+function box(parent,w,h,d,mat,x,y,z,ry=0){const m=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(0.04,w/6)),mat);
+ m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+function cyl(parent,r1,r2,h,mat,x,y,z,rx=0,rz=0,seg=28){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),mat);
+ m.position.set(x,y,z);m.rotation.x=rx;m.rotation.z=rz;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+function sph(parent,r,mat,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),mat);
+ m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m;}
+function tube(parent,a,b,r,mat){const d=new THREE.Vector3().subVectors(b,a),len=d.length();
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,24),mat);
+ m.position.copy(a).addScaledVector(d,0.5);
+ m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+ m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+/* V2 helpers: cloth bundles, lint tufts, smoke wisps */
+function clothBundle(parent,c,x,y,z,ry=0,type=0,sc=1){
+ const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;g.scale.setScalar(sc);parent.add(g);
+ const mat=new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true});
+ const seam=new THREE.MeshStandardMaterial({color:new THREE.Color(c).multiplyScalar(0.72),roughness:1});
+ if(type===0){ // shirt: body + sleeves + collar + seam stripe
+  box(g,0.52,0.62,0.17,mat,0,0,0);
+  const s1=box(g,0.34,0.2,0.15,mat,-0.38,0.18,0);s1.rotation.z=0.65;
+  const s2=box(g,0.34,0.2,0.15,mat,0.38,0.18,0);s2.rotation.z=-0.65;
+  const col=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.035,8,20,Math.PI),seam);
+  col.position.set(0,0.31,0.09);col.rotation.z=Math.PI;g.add(col);
+  box(g,0.52,0.06,0.02,seam,0,-0.2,0.1); box(g,0.06,0.5,0.02,seam,0,0,0.1);
+ }else if(type===1){ // rolled towel with end rings
+  cyl(g,0.17,0.17,0.56,mat,0,0,0,0,Math.PI/2);
+  [-0.29,0.29].forEach(xx=>{const t=new THREE.Mesh(new THREE.TorusGeometry(0.1,0.03,8,20),seam);
+   t.position.x=xx;t.rotation.y=Math.PI/2;g.add(t);
+   const t2=new THREE.Mesh(new THREE.TorusGeometry(0.045,0.025,8,16),mat);
+   t2.position.x=xx;t2.rotation.y=Math.PI/2;g.add(t2);});
+  box(g,0.58,0.05,0.36,seam,0,0.14,0);
+ }else{ // folded stack with seam lines
+  for(let i=0;i<3;i++){box(g,0.56-i*0.05,0.13,0.42-i*0.04,i===1?seam:mat,(i-1)*0.03,-0.14+i*0.14,0);
+   box(g,0.57-i*0.05,0.025,0.43-i*0.04,seam,(i-1)*0.03,-0.08+i*0.14,0);}
+ }
+ return g;
+}
+const lintCols=[0xb8b2a4,0xa8a294,0xc4bda9,0x9c968a];
+function lintTuft(parent,x,y,z,sc=1,flat=0.55){
+ const g=new THREE.Group();g.position.set(x,y,z);g.scale.set(sc,sc*flat,sc);parent.add(g);
+ sph(g,0.09,M(lintCols[0],1),0,0,0,1.5,0.45,1.25);
+ for(let i=0;i<16;i++){const a=i*2.399, r=0.04+((i*37)%8)*0.018;
+  const st=cyl(g,0.009,0.018,0.17,M(lintCols[i%4],1),Math.cos(a)*r,0.015+((i*29)%4)*0.014,Math.sin(a)*r);
+  st.rotation.set(Math.PI/2-0.35+((i*17)%5)*0.14,0,a+Math.PI/2);}
+ return g;
+}
+const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ const gr=g.createRadialGradient(128,128,8,128,128,126);
+ gr.addColorStop(0,'rgba(235,238,240,0.85)');gr.addColorStop(0.55,'rgba(215,220,224,0.38)');gr.addColorStop(1,'rgba(210,215,220,0)');
+ g.fillStyle=gr;g.fillRect(0,0,256,256);return new THREE.CanvasTexture(c);})();
+function smokeWisp(parent,x,y,z,sc=1,n=7){
+ const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);
+ for(let i=0;i<n;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(0.75+i*0.3,1.0+i*0.34),
+  new THREE.MeshBasicMaterial({map:smokeTex,color:0x8f979e,transparent:true,opacity:0.62-i*0.055,depthWrite:false,side:THREE.DoubleSide}));
+  m.position.set(Math.sin(i*1.15)*0.17*sc,i*0.3*sc,0.02*i);m.scale.setScalar(sc);
+  m.rotation.z=Math.sin(i*0.9)*0.35;m.renderOrder=10;g.add(m);}
+ return g;
+}
+
+/* ---------- the one consistent set ---------- */
+const world=new THREE.Group(); scene.add(world);
+// room: back wall, floor, right wall with outside beyond
+box(world,16,11,0.25,MAT.wall,0,5.5,-2.4);
+for(let i=0;i<13;i++) box(world,16,0.06,0.92,i%2?MAT.floor:MAT.floor2,0,0.03,-1.9+i*0.92);
+box(world,13,0.35,0.3,MAT.white,0,0.18,-2.22); // baseboard
+// window on back wall (left) with sky + sun disc
+box(world,2.0,2.4,0.12,MAT.white,-3.9,5.6,-2.24);
+box(world,1.75,2.15,0.06,M(0xaadcf2),-3.9,5.6,-2.2);
+box(world,0.08,2.15,0.08,MAT.white,-3.9,5.6,-2.16); box(world,1.75,0.08,0.08,MAT.white,-3.9,5.6,-2.16);
+sph(world,0.28,M(0xffd94d),-4.35,6.25,-2.14,1,1,0.3);
+// shelf with detergent bottles (right of window)
+box(world,2.6,0.1,0.55,MAT.wood,-0.9,7.7,-2.05);
+[[0x3a7bd5,-1.8],[0xf07d1a,-1.25],[0x2aa198,-0.7],[0xd93a2b,-0.15]].forEach(([c,x])=>{
+ box(world,0.34,0.62,0.34,M(c),x,8.07,-2.05); cyl(world,0.09,0.09,0.16,MAT.white,x,8.45,-2.05);});
+// laundry basket with clothes (floor left)
+const basket=new THREE.Group(); basket.position.set(-3.6,0,0.9); world.add(basket);
+cyl(basket,0.78,0.62,0.85,M(0xe8e2d4),0,0.43,0,0,0,20);
+clothBundle(basket,0x4a6fa5,-0.28,0.95,0.08,0.4,0,0.85);
+clothBundle(basket,0xd9a441,0.32,0.92,-0.08,-0.5,1,0.9);
+clothBundle(basket,0xc96f7b,0.02,1.08,0.3,0.9,2,0.8);
+
+/* V2 set dressing: tiles, shelf towels, rug, towel rail, plant, pipes */
+for(let ix=0;ix<7;ix++)for(let iy=0;iy<5;iy++)
+ box(world,0.56,0.56,0.05,(ix+iy)%2?M(0xcfe4de):M(0xe6efe9),-3.15+ix*0.6,0.65+iy*0.6,-2.24);
+box(world,2.3,0.1,0.55,MAT.wood,1.25,4.62,-2.05);
+clothBundle(world,0xe8e0cc,0.85,4.9,-2.05,0.1,2,0.95);
+clothBundle(world,0x4f8f7b,1.55,4.92,-2.05,-0.2,1,1.0);
+box(world,0.36,0.66,0.36,M(0x3a7bd5),2.25,5.02,-2.05);cyl(world,0.1,0.1,0.18,MAT.white,2.25,5.44,-2.05);
+box(world,0.3,0.5,0.3,M(0xf07d1a),2.62,4.94,-2.05);
+cyl(world,1.55,1.55,0.05,M(0x7a9e9f),-1.1,0.05,2.35,0,0,36).scale.z=0.62; // rug
+tube(world,V(3.35,4.3,-2.1),V(3.35,0.2,-2.1),0.07,MAT.steel);       // wall pipe
+tube(world,V(3.6,4.3,-2.1),V(3.6,0.2,-2.1),0.055,M(0xb87355));
+box(world,1.15,0.07,0.07,MAT.steel,2.9,3.95,-1.95);                  // towel rail
+box(world,0.62,1.05,0.07,M(0xe8e0cc),2.68,3.38,-1.92);
+box(world,0.62,0.14,0.09,M(0x4f8f7b),2.68,2.95,-1.92);
+cyl(world,0.34,0.26,0.55,M(0xb5523c),3.55,0.28,0.9,0,0,18);          // plant pot
+for(let i=0;i<7;i++){const a=i/7*Math.PI*2;
+ const leaf=sph(world,0.3,M(0x4f8f4a),3.55+Math.cos(a)*0.24,0.95+((i*31)%3)*0.16,0.9+Math.sin(a)*0.24,0.45,1.25,0.45);
+ leaf.rotation.z=Math.cos(a)*0.55;}
+/* dryer: front-left, cutaway right side */
+const dryer=new THREE.Group(); dryer.position.set(-1.55,0,0); world.add(dryer);
+// cutaway body: panels only, right-front open so internals read
+box(dryer,2.7,3.1,0.14,MAT.white,0,1.55,-1.08);                   // back
+box(dryer,0.14,3.1,2.3,MAT.white,-1.28,1.55,0);                   // left side
+box(dryer,2.7,0.14,2.3,MAT.white,0,3.16,0);                       // top
+box(dryer,2.7,0.14,2.3,M(0xe9edf0),0,0.12,0);                     // bottom
+box(dryer,0.14,3.1,0.95,MAT.white,1.28,1.55,-0.68);               // right side, back half only (cutaway)
+box(dryer,0.07,3.1,0.07,MAT.orange,1.28,1.55,-0.18);              // cut edge
+box(dryer,2.7,0.55,0.16,M(0xe9edf0),0,2.95,1.1);                  // control panel band (front)
+box(dryer,0.5,2.2,0.14,MAT.white,-1.1,1.5,1.1);                   // front left strip
+box(dryer,0.62,0.62,0.14,MAT.white,-0.35,0.38,1.1);               // front below door
+box(dryer,0.16,2.2,0.14,MAT.white,0.62,1.5,1.1);                  // front divider drum|parts
+box(dryer,0.07,2.2,0.07,MAT.orange,0.72,1.5,1.1);                 // cut edge front
+cyl(dryer,0.21,0.21,0.14,MAT.dark,-0.85,2.95,1.2,Math.PI/2);      // knob
+box(dryer,0.85,0.3,0.06,MAT.dark,0.55,2.95,1.18);                 // display (blank, no fake numbers)
+[-1.05,1.05].forEach(x=>box(dryer,0.22,0.18,0.22,MAT.dark,x,0.09,0.85)); // feet
+// drum: open cylinder visible through round door
+const drum=new THREE.Group(); drum.position.set(-0.35,1.62,0.35); dryer.add(drum);
+const drumWall=new THREE.Mesh(new THREE.CylinderGeometry(0.92,0.92,1.25,36,1,true),
+ new THREE.MeshStandardMaterial({color:0xd7dde2,roughness:0.4,side:THREE.DoubleSide}));
+drumWall.rotation.x=Math.PI/2; drum.add(drumWall);
+cyl(drum,0.92,0.92,0.08,MAT.steel,0,0,-0.62,Math.PI/2);           // drum back
+for(let i=0;i<3;i++){const a=i/3*Math.PI*2;                        // lifters
+ box(drum,0.16,0.34,1.1,MAT.grey,Math.cos(a)*0.74,Math.sin(a)*0.74,0).rotation.z=a;}
+const clothes=new THREE.Group(); drum.add(clothes);
+const clothCols=[0x4a6fa5,0xd9a441,0xc96f7b,0x4f8f7b,0xe8e0cc,0xb5523c,0x6b7f9e,0x8a9a5b];
+clothCols.forEach((c,i)=>{ // piled at drum bottom + two tumbling up the side
+ const pile=[[-0.42,-0.52,0.18],[0.05,-0.58,0.3],[0.45,-0.5,0.05],[-0.2,-0.34,0.42],
+  [0.3,-0.3,0.38],[-0.55,-0.18,0.3],[0.58,-0.12,0.28],[0.02,-0.12,0.5]][i];
+ const b=clothBundle(clothes,c,pile[0],pile[1],pile[2],(i%3-1)*0.35,i%3,1.08);
+ b.rotation.x=(i%3-1)*0.22; b.rotation.z=(i%4-1.5)*0.14;});
+clothBundle(clothes,0xd9a441,-0.48,0.08,0.42,0.3,1,1.0).rotation.z=0.5;
+clothBundle(clothes,0x4a6fa5,0.42,0.12,0.4,-0.4,0,0.95).rotation.z=-0.45;
+clothBundle(clothes,0xe8e0cc,0.0,0.28,0.3,0.15,2,0.95);
+// door ring + glass, door swung open to the left
+const door=new THREE.Group(); door.position.set(-1.32,1.62,1.16); door.rotation.y=-2.25; dryer.add(door);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(0.98,0.13,14,40),MAT.grey);
+ring.position.x=1.03; ring.castShadow=true; door.add(ring);
+const glass=cyl(door,0.9,0.9,0.05,MAT.glass,1.03,0,0,Math.PI/2); glass.castShadow=false;
+const trim=new THREE.Mesh(new THREE.TorusGeometry(0.97,0.07,12,44),MAT.grey);
+trim.position.set(-0.35,1.62,1.14); trim.castShadow=true; dryer.add(trim);
+// internal parts (cutaway, right/bottom of body, visible from front-right)
+const parts={};
+// heating element: coil stack behind drum top-right
+parts.element=new THREE.Group(); parts.element.position.set(1.02,2.35,-0.38); dryer.add(parts.element);
+box(parts.element,0.62,0.95,0.9,MAT.dark,0,0,-0.1);
+for(let i=0;i<5;i++){const t=new THREE.Mesh(new THREE.TorusGeometry(0.24,0.045,10,28),MAT.glow);
+ t.position.set(0,-0.32+i*0.16,0.42); parts.element.add(t);}
+// blower: wheel with spokes, bottom right
+parts.blower=new THREE.Group(); parts.blower.position.set(1.0,0.72,0.32); dryer.add(parts.blower);
+const bhouse=cyl(parts.blower,0.52,0.52,0.42,MAT.grey,0,0,0,Math.PI/2);
+const wheel=new THREE.Group(); wheel.position.z=0.24; parts.blower.add(wheel);
+cyl(wheel,0.13,0.13,0.12,MAT.dark,0,0,0,Math.PI/2);
+for(let i=0;i<9;i++){const a=i/9*Math.PI*2;
+ const s=box(wheel,0.09,0.42,0.07,MAT.steel,Math.cos(a)*0.27,Math.sin(a)*0.27,0); s.rotation.z=a+Math.PI/2;}
+// lint screen: slot + mesh panel pulled up at top of blower path
+parts.screen=new THREE.Group(); parts.screen.position.set(0.72,1.58,0.92); dryer.add(parts.screen);
+box(parts.screen,0.78,0.1,0.5,MAT.dark,0,-0.42,0);
+const meshTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+ g.fillStyle='#cfd6db';g.fillRect(0,0,128,128);g.strokeStyle='#7c868e';g.lineWidth=3;
+ for(let i=0;i<=128;i+=16){g.beginPath();g.moveTo(i,0);g.lineTo(i,128);g.stroke();
+ g.beginPath();g.moveTo(0,i);g.lineTo(128,i);g.stroke();}
+ const t=new THREE.CanvasTexture(c);return t;})();
+const meshPanel=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.85,0.05),
+ new THREE.MeshStandardMaterial({map:meshTex,roughness:0.6}));
+meshPanel.castShadow=true; parts.screen.add(meshPanel);
+box(parts.screen,0.8,0.12,0.12,MAT.blue,0,0.48,0); // screen handle
+for(let i=0;i<9;i++) lintTuft(parts.screen,-0.3+((i*53)%60)/100,-0.32+((i*29)%64)/100,0.09,0.75,0.4);
+// cycling thermostat: round disc on blower housing + gauge
+parts.thermostat=new THREE.Group(); parts.thermostat.position.set(0.78,0.58,1.06); dryer.add(parts.thermostat);
+cyl(parts.thermostat,0.34,0.34,0.16,M(0x2b6cb0),0,0,0,Math.PI/2);
+cyl(parts.thermostat,0.12,0.12,0.18,MAT.steel,0,0,0,Math.PI/2);
+// thermal fuse: small white link body with broken wire, near element
+parts.fuse=new THREE.Group(); parts.fuse.position.set(1.18,1.4,0.72); dryer.add(parts.fuse);
+box(parts.fuse,0.34,0.2,0.16,MAT.white,0,0,0);
+tube(parts.fuse,V(-0.34,0.05,0),V(-0.1,0.02,0),0.03,MAT.dark);
+tube(parts.fuse,V(0.12,-0.04,0),V(0.36,-0.14,0),0.03,MAT.dark); // broken, drooping end = gap
+sph(parts.fuse,0.06,MAT.red,0,0,0.1);
+
+/* duct route: dryer back-right -> right along wall -> elbow up -> through wall -> damper outside */
+const ductG=new THREE.Group(); world.add(ductG);
+const P={a:V(-0.2,0.72,-0.55),b:V(1.5,0.72,-0.55),c:V(2.6,0.72,-0.55),d:V(2.6,3.1,-0.55),
+ e:V(4.35,3.1,-0.55),f:V(4.62,3.1,-0.55)};
+tube(ductG,P.a,P.c,0.27,MAT.duct); tube(ductG,P.c,P.d,0.27,MAT.duct); tube(ductG,P.d,P.f,0.27,MAT.duct);
+[P.c,P.d].forEach(p=>sph(ductG,0.3,MAT.steel,p.x,p.y,p.z));        // elbows
+[0.4,1.2,2.0].forEach(x=>{const t=new THREE.Mesh(new THREE.TorusGeometry(0.28,0.035,8,24),MAT.grey);
+ t.position.set(x,0.72,-0.55);t.rotation.y=Math.PI/2;ductG.add(t);}); // duct bands
+[1.4,2.2].forEach(y=>{const t=new THREE.Mesh(new THREE.TorusGeometry(0.28,0.035,8,24),MAT.grey);
+ t.position.set(2.6,y,-0.55);t.rotation.x=Math.PI/2;ductG.add(t);});
+// supports: straps to wall/floor, nothing floats
+box(ductG,0.08,0.72,0.08,MAT.dark,1.2,0.36,-0.55); box(ductG,0.08,0.72,0.08,MAT.dark,2.2,0.36,-0.55);
+box(ductG,0.08,0.08,1.7,MAT.dark,2.6,2.0,-1.4);
+// lint blanket: grey fuzz visible in a cut-open duct section (front half removed look: lint ring around duct + spill)
+const lintG=new THREE.Group(); ductG.add(lintG);
+for(let i=0;i<34;i++){const x=0.05+((i*61)%235)/100, a=(i*137)%360*Math.PI/180;
+ lintTuft(lintG,x,0.72+Math.sin(a)*0.27,-0.55+Math.cos(a)*0.27,0.95);}
+for(let i=0;i<24;i++){const y=0.95+((i*47)%205)/100, a=(i*151)%360*Math.PI/180;
+ lintTuft(lintG,2.6+Math.cos(a)*0.27,y,-0.55+Math.sin(a)*0.27,0.9);}
+for(let i=0;i<7;i++) lintTuft(lintG,0.75+((i*43)%70)/100,0.1,-0.05+((i*31)%40)/100,1.15,0.45); // spill pile
+// smoke curl at duct joint
+const smokeG=new THREE.Group(); world.add(smokeG);
+smokeWisp(smokeG,1.25,1.1,0.65,1.45,8);          // rising from duct joint, inside hook frame
+smokeWisp(smokeG,2.6,3.45,-0.3,0.7,6);              // elbow wisp
+/* outside: wall section, grass, sky handled by bg, damper hood + flap */
+const outside=new THREE.Group(); world.add(outside);
+const brickTex=(()=>{const c=document.createElement('canvas');c.width=512;c.height=512;const g=c.getContext('2d');
+ g.fillStyle='#c9b18c';g.fillRect(0,0,512,512);
+ const cols=['#b98a68','#a87a5c','#c29472','#9d7052'];
+ for(let r=0;r<10;r++)for(let k=-1;k<5;k++){g.fillStyle=cols[(r+k+8)%4];
+  g.fillRect(k*128+(r%2)*64+3,r*51+3,122,45);}
+ g.strokeStyle='rgba(90,70,50,0.55)';g.lineWidth=3;
+ for(let r=0;r<=10;r++){g.beginPath();g.moveTo(0,r*51);g.lineTo(512,r*51);g.stroke();}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);return t;})();
+const extWall=new THREE.Mesh(new THREE.BoxGeometry(0.3,6.4,5.6),
+ new THREE.MeshStandardMaterial({map:brickTex,roughness:0.95}));
+extWall.position.set(4.5,3.2,-0.55);extWall.castShadow=true;extWall.receiveShadow=true;outside.add(extWall);
+box(outside,3.4,0.12,4.6,MAT.grass,6.2,0.06,-0.55);                 // grass
+sph(outside,0.5,MAT.green,6.6,0.75,-2.0); cyl(outside,0.09,0.12,0.7,MAT.wood,6.6,0.35,-2.0);
+sph(outside,0.38,MAT.green,5.9,0.6,1.15);
+const damper=new THREE.Group(); damper.position.set(4.68,3.1,-0.55); damper.scale.setScalar(1.6); outside.add(damper);
+box(damper,0.14,0.95,0.95,MAT.white,0,0,0);                          // mounting plate
+cyl(damper,0.3,0.3,0.1,MAT.dark,0.06,0,0,0,Math.PI/2);               // dark vent hole behind flap
+const flapPivot=new THREE.Group(); flapPivot.position.set(0.08,0.34,0); damper.add(flapPivot);
+const flap=box(flapPivot,0.07,0.8,0.8,M(0xd7e6f2),0.05,-0.4,0);
+box(flapPivot,0.09,0.1,0.8,MAT.orange,0.05,-0.78,0);
+flapPivot.rotation.z=0.85; // bottom swings OUT (+x)                                          // pushed OPEN, outward only
+box(damper,0.55,0.1,0.95,MAT.grey,0.3,0.52,0).rotation.z=-0.35;      // hood top
+// airflow arrows blowing OUT + lint tufts at plate edges
+[-0.26,0,0.26].forEach((zz,i)=>{const yy=0.18-i*0.18;
+ tube(damper,V(0.5,yy,zz),V(0.95,yy+0.05,zz),0.028,M(0xf28c4a));
+ const cone=new THREE.Mesh(new THREE.ConeGeometry(0.085,0.22,14),M(0xf28c4a));
+ cone.position.set(1.06,yy+0.06,zz);cone.rotation.z=-Math.PI/2;damper.add(cone);});
+[[-0.42,-0.42],[0.42,-0.4],[-0.4,0.44],[0.44,0.42],[0,-0.48]].forEach(([yy,zz])=>
+ lintTuft(damper,0.14,yy,zz,0.8,0.7));
+smokeWisp(damper,0.75,0.25,0.1,0.55,5);
+// airflow particles along TRUE path: room -> element -> drum -> screen -> blower -> duct -> outside
+const airG=new THREE.Group(); world.add(airG);
+const airPath=[V(0.6,2.9,1.6),V(-0.6,2.3,0.6),V(-1.8,1.7,0.7),V(-0.65,1.5,0.7),
+ V(-0.6,0.75,0.6),V(0.6,0.72,-0.3),V(2.6,0.72,-0.55),V(2.6,2.2,-0.55),V(3.6,3.1,-0.55),V(5.3,3.1,-0.55)];
+function airDots(n,cols){for(let i=0;i<n;i++){const u=i/(n-1)*(airPath.length-1),k=Math.floor(u),f=u-k;
+ const p=airPath[k].clone().lerp(airPath[Math.min(k+1,airPath.length-1)],f);
+ sph(airG,0.042,M(cols[Math.min(cols.length-1,Math.floor(u))]),p.x,p.y+0.12,p.z);}}
+airDots(34,[0x7ec8f2,0xf2a65a,0xf28c4a,0xd9d9d9,0xbdbdbd,0xbdbdbd,0xbdbdbd,0xbdbdbd,0xbdbdbd]);
+// gauge (zones only, NO numbers) for thermostat beat
+const gauge=new THREE.Group(); gauge.position.set(1.3,4.05,-1.85); gauge.scale.setScalar(1.25); world.add(gauge);
+cyl(gauge,0.62,0.62,0.12,MAT.white,0,0,0,Math.PI/2);
+const arc=new THREE.Mesh(new THREE.TorusGeometry(0.46,0.09,8,24,1.1),MAT.red);
+arc.position.z=0.08; arc.rotation.z=-0.4; gauge.add(arc);
+const arcG=new THREE.Mesh(new THREE.TorusGeometry(0.46,0.09,8,24,1.9),MAT.green);
+arcG.position.z=0.08; arcG.rotation.z=0.75; gauge.add(arcG);
+const needle=box(gauge,0.05,0.5,0.04,MAT.dark,0.14,0.2,0.1); needle.rotation.z=-0.65;
+cyl(gauge,0.09,0.09,0.16,MAT.dark,0,0,0.06,Math.PI/2);
+/* numbers beat: street of houses (same diorama world) */
+const street=new THREE.Group(); street.visible=false; scene.add(street);
+box(street,16,0.15,7,MAT.grass,0,0,-1); box(street,16,0.1,1.6,M(0x6b7280),0,0.06,2.6);
+const houseCols=[0xf3e3c2,0xdbeafe,0xfde2e2,0xe2f2df,0xfff3c4,0xe8e0f5,0xf3e3c2];
+houseCols.forEach((c,i)=>{const x=-6.3+i*2.1,h=new THREE.Group();h.position.set(x,0,-0.6-(i%2)*0.5);street.add(h);
+ box(h,1.7,1.5,1.5,M(c),0,0.82,0);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(1.45,0.85,4),MAT.roof);
+ roof.position.y=2.0;roof.rotation.y=Math.PI/4;roof.scale.z=0.78;roof.castShadow=true;h.add(roof);
+ box(h,0.42,0.8,0.08,MAT.wood,0,0.48,0.78);
+ const hot=(i===1||i===4);
+ box(h,0.4,0.42,0.06,hot?new THREE.MeshStandardMaterial({color:0xff5a2b,emissive:0xff3300,emissiveIntensity:1.6}):M(0xaadcf2),-0.45,1.05,0.78);
+ box(h,0.4,0.42,0.06,M(0xaadcf2),0.45,1.05,0.78);
+ if(hot)smokeWisp(h,0.5,2.45,0,0.5,5);});
+
+/* ---------- overlay drawing ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+function caption(lines,redWords=[]){
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ const fs=lines.some(l=>l.length>20)?62:74;
+ ctx.font=`900 ${fs}px Arial, sans-serif`;
+ lines.forEach((ln,i)=>{const y=150+i*(fs+16);
+  ctx.lineWidth=14;ctx.strokeStyle='rgba(20,20,20,0.92)';ctx.lineJoin='round';
+  ctx.strokeText(ln,W/2,y);ctx.fillStyle='#fff';ctx.fillText(ln,W/2,y);});
+}
+function pill(text,x,y,fs=64,bg='#d93a2b',fg='#fff'){
+ ctx.font=`900 ${fs}px Arial, sans-serif`;const w=ctx.measureText(text).width+56,h=fs+42;
+ rr(x-w/2,y-h/2,w,h,h/2);ctx.fillStyle=bg;ctx.fill();
+ ctx.lineWidth=6;ctx.strokeStyle='rgba(255,255,255,0.95)';ctx.stroke();
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=fg;ctx.fillText(text,x,y+3);
+ return w;
+}
+function hero(big,sub,y=470,fs=190){
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font=`900 ${fs}px Arial, sans-serif`;
+ ctx.lineWidth=22;ctx.strokeStyle='rgba(20,20,20,0.94)';ctx.lineJoin='round';
+ ctx.strokeText(big,W/2,y);ctx.fillStyle='#ffd94d';ctx.fillText(big,W/2,y);
+ if(sub)pill(sub,W/2,y+fs*0.72,52,'rgba(20,20,20,0.88)');
+}
+function labelAt(v3,text,dy=-90){
+ const p=v3.clone().project(camera);
+ ctx.font='900 54px Arial, sans-serif';
+ const hw=ctx.measureText(text).width/2+40;
+ const x=Math.max(hw+14,Math.min(W-hw-14,(p.x*0.5+0.5)*W));
+ const y=Math.max(340,Math.min(H-230,(-p.y*0.5+0.5)*H+dy));
+ pill(text,x,y,54,'rgba(20,20,20,0.9)');
+}
+function smoke2d(cx,cy,sc=1){ // layered soft wisps on overlay (3D sprites washed out)
+ for(let i=0;i<8;i++){const x=cx+Math.sin(i*1.15)*46*sc,y=cy-i*88*sc,r=(58+i*26)*sc;
+  const g=ctx.createRadialGradient(x,y,4,x,y,r);
+  g.addColorStop(0,`rgba(96,104,112,${0.58-i*0.055})`);g.addColorStop(1,'rgba(96,104,112,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,r*0.78,r,0.25,0,Math.PI*2);ctx.fill();}}
+function highlight(v3,r=0.85){
+ const p=v3.clone().project(camera);const x=(p.x*0.5+0.5)*W,y=(-p.y*0.5+0.5)*H;
+ ctx.beginPath();ctx.arc(x,y,r*150,0,Math.PI*2);
+ ctx.lineWidth=10;ctx.strokeStyle='rgba(255,217,77,0.95)';ctx.stroke();
+}
+
+/* ---------- beats ---------- */
+const BEATS=[
+ {name:'00-hook',cam:[-0.55,3.2,13.8],tgt:[-0.5,2.1,0],cap:['A HOT BOX...','COLLECTING FUEL'],
+  draw(){smoke2d(800,1120,0.95);pill('STORING FUEL?',W/2,400,84);}},
+ {name:'01-drum',cam:[1.6,2.7,7.0],tgt:[-1.6,1.75,0.3],cap:["TUMBLE, DON'T BAKE"],
+  draw(){labelAt(V(-1.9,2.6,0.6),'DRUM',-30);highlight(V(-1.9,1.62,0.6),1.0);}},
+ {name:'02-blower',cam:[2.6,1.9,6.2],tgt:[-0.55,0.95,0.4],cap:['MOVING AIR DRIES'],
+  draw(){labelAt(V(-0.55,0.72,0.75),'BLOWER',160);highlight(V(-0.55,0.72,0.75),0.62);}},
+ {name:'03-element',cam:[2.7,3.3,6.2],tgt:[-0.55,2.25,0.4],cap:['HEAT WITH NO','OFF SWITCH'],
+  draw(){labelAt(V(-0.53,2.4,0.15),'HEATING ELEMENT',-210);highlight(V(-0.53,2.35,0.15),0.62);}},
+ {name:'04-thermostat',cam:[3.2,3.6,11.4],tgt:[0.45,2.35,0],cap:['CLICK. OFF. ON. OFF.'],
+  draw(){labelAt(V(-0.77,0.58,1.45),'CYCLING THERMOSTAT',190);highlight(V(-0.77,0.58,1.45),0.5);
+        labelAt(V(1.3,4.95,-1.85),'TOO HOT',-30);}},
+ {name:'05-lint-screen',cam:[2.3,2.8,5.6],tgt:[-0.8,1.65,0.6],cap:['MOST FIBRES.','NOT ALL.'],
+  draw(){labelAt(V(-0.83,2.6,1.35),'LINT SCREEN',-60);highlight(V(-0.83,1.78,1.35),0.62);}},
+ {name:'06-vent-duct',cam:[0.35,3.2,13.4],tgt:[0.35,2.1,-0.4],cap:['EVERY ELBOW EATS','THE ALLOWANCE'],
+  draw(){smoke2d(880,1080,0.8);hero('35 FT','SPECIFIED LENGTH · CODE CAP',500,200);
+        labelAt(V(2.6,0.72,-0.55),'ELBOW',130);labelAt(V(0.9,0.72,-0.55),'VENT DUCT',-110);}},
+ {name:'07-damper',cam:[9.4,3.9,5.4],tgt:[4.9,3.0,-0.55],cap:['OPENS OUT.','FALLS SHUT.'],
+  draw(){smoke2d(830,900,0.75);labelAt(V(4.95,4.05,-0.55),'DAMPER',-60);highlight(V(4.95,3.1,-0.55),0.95);}},
+ {name:'08-thermal-fuse',cam:[2.6,3.0,5.8],tgt:[-0.55,1.9,0.5],cap:['IT DOES NOT RESET'],
+  draw(){labelAt(V(-0.37,1.42,0.85),'THERMAL FUSE',-170);highlight(V(-0.37,1.4,0.85),0.42);}},
+ {name:'09-numbers',street:true,cam:[0,4.4,12.6],tgt:[0,2.35,-0.6],cap:['THIS IS NOT RARE'],
+  draw(){hero('4,900 / YEAR','US HOME FIRES · 2021-2023 AVG',520,168);
+        hero('31%','FAILURE TO CLEAN · 2018-2020',1010,150);}},
+ {name:'10-recap',cam:[-0.55,3.2,13.8],tgt:[-0.5,2.1,0],cap:['THEY ONLY WORK','AS A CHAIN'],clean:true,
+  draw(){pill('DRUM → BLOWER → ELEMENT → THERMOSTAT',W/2,1400,38,'rgba(20,20,20,0.9)');
+        pill('SCREEN → DUCT → DAMPER → FUSE',W/2,1495,38,'rgba(20,20,20,0.9)');}},
+];
+window.__beats=BEATS.map(b=>b.name);
+window.__still=(i)=>{
+ const b=BEATS[i];
+ street.visible=!!b.street; world.visible=!b.street;
+ smokeG.visible=!b.clean; lintG.visible=!b.clean;
+ gauge.visible=(i===4);
+ // exploded hero offsets: named part steps toward camera in its own beat
+ parts.screen.position.set(0.72,i===5?1.78:1.58,i===5?1.42:0.92);
+ parts.thermostat.position.set(0.78,0.58,i===4?1.38:1.06);
+ parts.element.position.set(1.02,2.35,i===3?-0.02:-0.38);
+ parts.fuse.position.set(1.18,1.4,i===8?1.05:0.72);
+ airG.visible=!b.street;
+ camera.position.set(...b.cam); camera.lookAt(...b.tgt);
+ renderer.render(scene,camera);
+ ctx.drawImage(renderer.domElement,0,0);
+ // soft top scrim for caption legibility
+ const g=ctx.createLinearGradient(0,0,0,430);
+ g.addColorStop(0,'rgba(10,16,24,0.55)');g.addColorStop(1,'rgba(10,16,24,0)');
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,430);
+ caption(b.cap);
+ if(b.draw)b.draw();
+ return out.toDataURL('image/jpeg',0.92);
+};
+/* ===== VIDEO ANIMATION LAYER (timeline-driven, measured VO) ===== */
+let TL=null;
+window.__setTimeline=(tl)=>{TL=tl;buildTables();};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const sstep=(x)=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+const lerp=(a,b,f)=>a+(b-a)*f;
+const easeIO=(x)=>sstep(x);
+function beatAt(t){for(let i=TL.beats.length-1;i>=0;i--)if(t>=TL.beats[i].t0)return i;return 0;}
+/* run factor: machine running 1, fuse cut -> 0, recap -> 1 */
+function runFactor(t){
+ const cut=TL.cues.cuts, rec=TL.beats[10].t0+0.4;
+ if(t<cut)return 1;
+ if(t<cut+1.4)return 1-sstep((t-cut)/1.4);
+ if(t<rec)return 0;
+ return sstep((t-rec)/1.2);
+}
+let drumTable=[],blowerTable=[];
+function buildTables(){
+ const dt=1/30,n=Math.ceil(TL.duration/dt)+2;let da=0,ba=0;
+ drumTable=[0];blowerTable=[0];
+ for(let i=1;i<n;i++){const t=i*dt,r=runFactor(t);
+  da+=1.7*r*dt;ba+=15*r*dt;drumTable.push(da);blowerTable.push(ba);}
+}
+function tableAt(tab,t){const i=clamp(Math.floor(t*30),0,tab.length-2);const f=t*30-i;
+ return lerp(tab[i],tab[i+1],f);}
+/* camera: per-beat arrival (still framing) + drift push/orbit, eased transitions arriving on cue word */
+function camPose(t){
+ const bi=beatAt(t),b=TL.beats[bi],B=BEATS[bi];
+ const driftF=sstep(clamp((t-b.t0)/Math.max(1,(b.t1-b.t0)),0,1));
+ const orbit=(bi%2?1:-1)*0.07*driftF;
+ const camA=new THREE.Vector3(...B.cam),tgt=new THREE.Vector3(...B.tgt);
+ const camB=camA.clone().lerp(tgt,0.07);
+ camB.sub(tgt).applyAxisAngle(new THREE.Vector3(0,1,0),orbit).add(tgt);
+ let cam=camA.clone().lerp(camB,driftF);
+ if(bi===9){cam.x+=lerp(-0.9,0.9,driftF);}              // street pan
+ if(bi===0){cam.lerp(tgt,-0.05*(1-sstep(t/6)));}        // hook slow push-in
+ if(bi===10){cam=camA.clone().lerp(tgt,-0.06*(1-driftF));} // recap zoom-out to hook framing
+ // transition from previous beat pose, arriving on cue word
+ if(bi>0){
+  const cue=b.cue,win0=cue-1.05,win1=cue+0.12;
+  if(t<win1){
+   const pb=TL.beats[bi-1],PB=BEATS[bi-1];
+   const pCamA=new THREE.Vector3(...PB.cam),pTgt=new THREE.Vector3(...PB.tgt);
+   const pDrift=sstep(clamp((Math.min(t,pb.t1)-pb.t0)/Math.max(1,(pb.t1-pb.t0)),0,1));
+   const pCamB=pCamA.clone().lerp(pTgt,0.07);
+   pCamB.sub(pTgt).applyAxisAngle(new THREE.Vector3(0,1,0),(bi-1)%2?0.07:-0.07).add(pTgt);
+   let pCam=pCamA.clone().lerp(pCamB,pDrift);
+   if(bi-1===9)pCam.x+=0.9;
+   const f=easeIO((t-win0)/(win1-win0));
+   cam=pCam.lerp(cam,f); tgt.copy(pTgt.lerp(tgt,f));
+  }
+ }
+ return {cam,tgt};
+}
+/* moving airflow particles along true path */
+airG.visible=false;
+const AIR_N=110,airPos=new Float32Array(AIR_N*3),airCol=new Float32Array(AIR_N*3);
+const airGeo=new THREE.BufferGeometry();
+airGeo.setAttribute('position',new THREE.BufferAttribute(airPos,3));
+airGeo.setAttribute('color',new THREE.BufferAttribute(airCol,3));
+const airPts=new THREE.Points(airGeo,new THREE.PointsMaterial({size:0.14,vertexColors:true,transparent:true,opacity:0.95,depthWrite:false}));
+airPts.frustumCulled=false;world.add(airPts);
+const pathCurve=new THREE.CatmullRomCurve3(airPath,false,'catmullrom',0.08);
+const cCool=new THREE.Color(0x7ec8f2),cWarm=new THREE.Color(0xf28c4a),cGrey=new THREE.Color(0xc9c9c9);
+function updateAir(t,bi){
+ const run=runFactor(t);
+ const speed=(bi===6?0.016:0.03)*run; // duct beat: strangled airflow
+ const base=t*speed;
+ for(let i=0;i<AIR_N;i++){
+  const u=((i/AIR_N)+base)%1;
+  const p=pathCurve.getPointAt(u);
+  airPos[i*3]=p.x;airPos[i*3+1]=p.y+0.1+Math.sin(t*3+i)*0.03;airPos[i*3+2]=p.z;
+  const c=u<0.18?cCool.clone().lerp(cWarm,u/0.18):(u<0.42?cWarm:cWarm.clone().lerp(cGrey,(u-0.42)/0.58));
+  airCol[i*3]=c.r;airCol[i*3+1]=c.g;airCol[i*3+2]=c.b;
+ }
+ airGeo.attributes.position.needsUpdate=true;
+ airGeo.attributes.color.needsUpdate=true;
+ airPts.material.opacity=0.25+0.7*run;
+}
+/* lint drift particles: screen -> blower -> duct (downstream only) */
+const LINT_N=46,lintPos=new Float32Array(LINT_N*3);
+const lintGeo=new THREE.BufferGeometry();
+lintGeo.setAttribute('position',new THREE.BufferAttribute(lintPos,3));
+const lintPts=new THREE.Points(lintGeo,new THREE.PointsMaterial({size:0.07,color:0xb8b2a4,transparent:true,opacity:0.9,depthWrite:false}));
+lintPts.frustumCulled=false;world.add(lintPts);
+function updateLint(t,bi){
+ const run=runFactor(t);
+ for(let i=0;i<LINT_N;i++){
+  const u=0.40+(((i/LINT_N)+t*0.012*run)%1)*0.58;
+  const p=pathCurve.getPointAt(u);
+  lintPos[i*3]=p.x+Math.sin(i*7.3)*0.09;lintPos[i*3+1]=p.y+0.05+Math.cos(i*5.1+t)*0.07;lintPos[i*3+2]=p.z+Math.cos(i*3.7)*0.09;
+ }
+ lintGeo.attributes.position.needsUpdate=true;
+ lintPts.visible=(bi>=5&&bi<=8)||bi===10;
+}
+/* clothes tumble */
+const clothBase=clothes.children.map(c=>({p:c.position.clone(),rz:c.rotation.z,rx:c.rotation.x}));
+const lifters=drum.children.slice(2,5).map((m,i)=>({m,a:i/3*Math.PI*2}));
+function updateDrum(t){
+ const th=tableAt(drumTable,t),run=runFactor(t);
+ lifters.forEach(({m,a})=>{const aa=a+th;
+  m.position.set(Math.cos(aa)*0.74,Math.sin(aa)*0.74,0);m.rotation.z=aa;});
+ const rock=0.55*Math.sin(th*0.9)*run;
+ clothes.children.forEach((c,i)=>{const b=clothBase[i];
+  const ca=Math.cos(rock),sa=Math.sin(rock);
+  c.position.x=b.p.x*ca-b.p.y*sa;
+  c.position.y=b.p.x*sa+b.p.y*ca+Math.abs(Math.sin(th*1.7+i*1.3))*0.09*run;
+  c.rotation.z=b.rz+rock*0.8+Math.sin(th*1.3+i)*0.12*run;});
+ wheel.rotation.z=-tableAt(blowerTable,t);
+}
+/* element / thermostat / needle */
+function elementOn(t,bi){
+ if(t>=TL.cues.cuts&&t<TL.beats[10].t0+0.4)return 0;
+ if(bi===4){const ph=((t-TL.beats[4].t0)%2.4)/2.4;return ph<0.58?1:0;}
+ return 1;
+}
+function updateHeat(t,bi){
+ const on=elementOn(t,bi);
+ const target=on?2.0+0.5*Math.sin(t*7):0.12;
+ MAT.glow.emissiveIntensity=target;
+ MAT.glow.color.setHex(on?0xff6a00:0x8a8f94);
+ if(bi===4){const ph=((t-TL.beats[4].t0)%2.4)/2.4;
+  const temp=ph<0.58?lerp(-0.5,0.62,sstep(ph/0.58)):lerp(0.62,-0.5,sstep((ph-0.58)/0.42));
+  needle.rotation.z=-temp;
+ }else needle.rotation.z=lerp(needle.rotation.z,-0.15,0.05);
+}
+/* damper flap */
+function updateFlap(t,bi){
+ let ang=0.85*runFactor(t)+0.03;
+ if(bi===7){
+  const fs=TL.cues.fallsShut,glue=TL.cues.glue;
+  if(t<fs)ang=0.85;
+  else if(t<glue)ang=lerp(0.85,0.04,sstep((t-fs)/0.55));
+  else ang=0.34+0.05*Math.sin(t*9); // stuck, fluttering
+ }
+ if(bi===8||bi===9)ang=0.04;
+ if(bi===10)ang=lerp(0.04,0.85,sstep((t-TL.beats[10].t0-0.4)/1.4));
+ flapPivot.rotation.z=ang;
+}
+/* exploded hero offsets eased by beat */
+const partBase={screen:[0.72,1.58,0.92],thermostat:[0.78,0.58,1.06],element:[1.02,2.35,-0.38],fuse:[1.18,1.4,0.72]};
+const partHero={screen:[0.72,1.78,1.42],thermostat:[0.78,0.58,1.38],element:[1.02,2.35,-0.02],fuse:[1.18,1.4,1.05]};
+const partBeat={element:3,thermostat:4,screen:5,fuse:8};
+function updateParts(t,bi){
+ for(const k in partBase){
+  const b=TL.beats[partBeat[k]];
+  const f=sstep((t-(b.cue-0.7))/0.7)*(1-sstep((t-(b.t1-0.5))/0.6));
+  const A=partBase[k],B=partHero[k];
+  parts[k].position.set(lerp(A[0],B[0],f),lerp(A[1],B[1],f),lerp(A[2],B[2],f));
+ }
+ gauge.visible=(bi===4);
+ const cleanF=bi===10?sstep((t-TL.cues.ductCleaned)/1.6):0;
+ lintG.visible=cleanF<0.95; lintG.scale.setScalar(1-0.85*cleanF);
+ smokeG.visible=bi!==10;
+}
+/* overlay helpers with pop */
+function popScale(t,t0){const f=clamp((t-t0)/0.32,0,1);return 0.6+0.4*(1-Math.pow(1-f,3))+0.12*Math.sin(f*Math.PI)*(1-f);}
+function pillPop(text,x,y,fs,bg,t,t0,alpha=1){
+ if(t<t0)return;const s=popScale(t,t0);
+ ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.scale(s,s);ctx.translate(-x,-y);
+ pill(text,x,y,fs,bg);ctx.restore();
+}
+function heroPop(big,sub,y,fs,t,t0){
+ if(t<t0)return;const s=popScale(t,t0);
+ ctx.save();ctx.translate(W/2,y);ctx.scale(s,s);ctx.translate(-W/2,-y);
+ hero(big,sub,y,fs);ctx.restore();
+}
+function captionPhrase(t){
+ let cur=null;
+ for(const p of TL.phrases){if(t>=p.t0)cur=p;else break;}
+ if(!cur||t>cur.t1+0.55)return;
+ const text=cur.text.toUpperCase();
+ let fs=76;ctx.font=`900 ${fs}px Arial, sans-serif`;
+ while(ctx.measureText(text).width>980&&fs>40){fs-=4;ctx.font=`900 ${fs}px Arial, sans-serif`;}
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.lineWidth=15;ctx.strokeStyle='rgba(20,20,20,0.94)';ctx.lineJoin='round';
+ ctx.strokeText(text,W/2,138);ctx.fillStyle='#fff';ctx.fillText(text,W/2,138);
+}
+function smokeAnim(cx,cy,sc,t,inten){
+ if(inten<=0.02)return;
+ for(let i=0;i<9;i++){
+  const cyc=((t*0.14+i/9)%1);
+  const x=cx+Math.sin(i*1.15+t*0.7)*46*sc+cyc*70*sc;
+  const y=cy-cyc*620*sc,r=(52+cyc*150)*sc;
+  const a=inten*(1-cyc)*0.5;
+  const g=ctx.createRadialGradient(x,y,4,x,y,r);
+  g.addColorStop(0,`rgba(96,104,112,${a})`);g.addColorStop(1,'rgba(96,104,112,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,r*0.78,r,0.25,0,Math.PI*2);ctx.fill();
+ }
+}
+const LABELS={1:[[-1.9,2.6,0.6],'DRUM',-30],2:[[-0.55,0.72,0.75],'BLOWER',160],
+ 3:[[-0.53,2.4,0.15],'HEATING ELEMENT',-210],4:[[-0.77,0.58,1.45],'CYCLING THERMOSTAT',190],
+ 5:[[-0.83,2.6,1.35],'LINT SCREEN',-60],7:[[4.95,4.05,-0.55],'DAMPER',-60],
+ 8:[[-0.37,1.42,0.85],'THERMAL FUSE',-170]};
+const RINGS={1:[[-1.9,1.62,0.6],1.0],2:[[-0.55,0.72,0.75],0.62],3:[[-0.53,2.35,0.15],0.62],
+ 4:[[-0.77,0.58,1.45],0.5],5:[[-0.83,1.78,1.35],0.62],7:[[4.95,3.1,-0.55],0.95],8:[[-0.37,1.4,0.85],0.42]};
+window.__frameAt=(t)=>{
+ const bi=beatAt(t),b=TL.beats[bi];
+ street.visible=(bi===9);world.visible=(bi!==9);
+ updateDrum(t);updateAir(t,bi);updateLint(t,bi);updateHeat(t,bi);updateFlap(t,bi);updateParts(t,bi);
+ const {cam,tgt}=camPose(t);
+ camera.position.copy(cam);camera.lookAt(tgt);
+ renderer.render(scene,camera);
+ ctx.drawImage(renderer.domElement,0,0);
+ const g=ctx.createLinearGradient(0,0,0,430);
+ g.addColorStop(0,'rgba(10,16,24,0.55)');g.addColorStop(1,'rgba(10,16,24,0)');
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,430);
+ captionPhrase(t);
+ /* hook pill + smoke */
+ if(bi===0){
+  const a=1-sstep((t-(b.t1-0.6))/0.6);
+  pillPop('STORING FUEL?',W/2,400,84,'#d93a2b',t,0.05,a);
+  smokeAnim(800,1150,1.05,t,0.55+0.75*sstep((t-TL.cues.burn+1.2)/1.6));
+ }
+ if(bi===6){
+  smokeAnim(880,1100,0.9,t,1.0);
+  heroPop('35 FT','SPECIFIED LENGTH · CODE CAP',500,200,t,TL.heroes.ft35);
+  if(t>TL.cues.duct)labelAt(V(0.9,0.72,-0.55),'VENT DUCT',-110);
+  if(t>TL.cues.elbow)labelAt(V(2.6,0.72,-0.55),'ELBOW',130);
+ }
+ if(bi===7)smokeAnim(830,950,0.75,t,0.55*runFactor(t)+0.15);
+ if(bi===9){
+  const n1=Math.round(4900*sstep((t-TL.heroes.n4900)/0.85));
+  if(t>=TL.heroes.n4900)heroPop(n1.toLocaleString('en-US')+' / YEAR','US HOME FIRES · 2021-2023 AVG',520,168,t,TL.heroes.n4900);
+  const n2=Math.round(31*sstep((t-TL.heroes.pct31)/0.7));
+  if(t>=TL.heroes.pct31)heroPop(n2+'%','FAILURE TO CLEAN · 2018-2020',1010,150,t,TL.heroes.pct31);
+ }
+ if(LABELS[bi]&&t>=b.cue){
+  const [pos,text,dy]=LABELS[bi];
+  ctx.save();ctx.globalAlpha=sstep((t-b.cue)/0.25);
+  labelAt(V(...pos),text,dy);ctx.restore();
+  if(bi===4)labelAt(V(1.3,4.95,-1.85),'TOO HOT',-30);
+ }
+ if(RINGS[bi]&&t>=b.cue){
+  const [pos,r]=RINGS[bi];
+  ctx.save();ctx.globalAlpha=0.55+0.35*Math.sin(t*5);
+  highlight(V(...pos),r*(1+0.04*Math.sin(t*5)));ctx.restore();
+ }
+ /* fuse pop flash */
+ const ft=t-TL.cues.cuts;
+ if(ft>=0&&ft<0.45){
+  const p=V(-0.37,1.4,0.85).project(camera);
+  const x=(p.x*0.5+0.5)*W,y=(-p.y*0.5+0.5)*H;
+  const r=60+ft*520;
+  const fg=ctx.createRadialGradient(x,y,2,x,y,r);
+  fg.addColorStop(0,`rgba(255,240,180,${0.95-ft*2})`);fg.addColorStop(0.4,`rgba(255,140,40,${0.7-ft*1.5})`);fg.addColorStop(1,'rgba(255,80,0,0)');
+  ctx.fillStyle=fg;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+ }
+ /* recap chain names as spoken */
+ if(bi===10){
+  const names=TL.cues.recapNames;
+  const row1=names.slice(0,4).filter(n=>t>=n.t).map(n=>n.w.toUpperCase());
+  const row2=names.slice(4).filter(n=>t>=n.t).map(n=>n.w.toUpperCase());
+  if(row1.length)pill(row1.join(' → '),W/2,1400,40,'rgba(20,20,20,0.9)');
+  if(row2.length)pill(row2.join(' → '),W/2,1495,40,'rgba(20,20,20,0.9)');
+  if(t>=TL.cues.chain)highlight(V(-1.9,1.62,0.6),1.0);
+ }
+ /* street transition fade */
+ const t9=TL.beats[9].t0,t10=TL.beats[10].t0;
+ let fade=0;
+ if(Math.abs(t-t9)<0.28)fade=1-Math.abs(t-t9)/0.28;
+ if(Math.abs(t-t10)<0.28)fade=Math.max(fade,1-Math.abs(t-t10)/0.28);
+ if(fade>0){ctx.fillStyle=`rgba(240,246,250,${fade*0.85})`;ctx.fillRect(0,0,W,H);}
+ return out.toDataURL('image/jpeg',0.9);
+};
+
+
+/* GitHub render contract */
+window.__ready=false;
+fetch('build/timeline.json').then(r=>r.json()).then(tl=>{
+  window.__setTimeline(tl);
+  window.__info={fps:30,frames:Math.round(tl.duration*30),width:1080,height:1920,duration:tl.duration};
+  window.__frame=(i,type='image/jpeg',q=0.92)=>{window.__frameAt(i/30);return out.toDataURL(type,q);};
+  window.__ready=true;
+});
+
+</script></body></html>

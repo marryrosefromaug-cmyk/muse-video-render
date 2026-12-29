@@ -431,8 +431,8 @@ function camPose(t){
  if(bi===0){cam.lerp(tgt,-0.05*(1-sstep(t/6)));}        // hook slow push-in
  if(bi===10){cam=camA.clone().lerp(tgt,-0.06*(1-driftF));} // recap zoom-out to hook framing
  // transition from previous beat pose, arriving on cue word
- if(bi>0){
-  const cue=b.cue,win0=cue-1.05,win1=cue+0.12;
+ if(bi>0&&bi!==9&&bi!==10){
+  const cue=b.cue,win0=b.t0,win1=cue+0.12;
   if(t<win1){
    const pb=TL.beats[bi-1],PB=BEATS[bi-1];
    const pCamA=new THREE.Vector3(...PB.cam),pTgt=new THREE.Vector3(...PB.tgt);

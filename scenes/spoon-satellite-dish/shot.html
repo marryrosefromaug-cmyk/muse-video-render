@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>How a Spoon Becomes a Satellite Dish</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#out{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;display:block;background:#000}
+#gl{position:absolute;left:-30000px;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><canvas id="out"></canvas><canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* Spoon -> satellite dish transformation. Locked captions. Only hero 35,786 KM. */
+const Q=new URLSearchParams(location.search);
+const CFG={fps:30,duration:0,width:1080,height:1920,voiceOffset:0.4};
+const RENDER=Q.has('render');
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,u)=>a+(b-a)*u;
+const sstep=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+const smoother=u=>{u=clamp01(u);return u*u*u*(u*(u*6-15)+10);};
+let LINES=[],SEQ=[];
+{ const r=await fetch('build/words.json'); const d=await r.json();
+  LINES=d.lines.map(l=>l.split(/\s+/)); let wi=0;
+  LINES.forEach((ln,li)=>ln.forEach((w,k)=>{const s=d.words[wi++]; if(s)SEQ.push({li,k,t0:s.t0+CFG.voiceOffset,t1:s.t1+CFG.voiceOffset});})); }
+CFG.duration=Math.ceil((SEQ.at(-1).t1+1.4)*2)/2;
+const FRAMES=Math.round(CFG.duration*CFG.fps);
+const WT=(li,k=0)=>{const s=SEQ.find(s=>s.li===li&&s.k===k);return s?s.t0:0;};
+const LS=li=>WT(li,0), LE=li=>SEQ.filter(s=>s.li===li).at(-1).t1;
+// 0 Your0 kitchen1 spoon2 is3 already4 a5 satellite6 dish7. A8 terrible9 one10.
+// 1 Its0 shiny1 curve2 already3 bends4 parallel5 waves6 toward7 one8 single9 focal10 point11.
+// 2 But0 a1 spoon2 is3 tiny4, so5 it6 catches7 almost8 no9 signal10 at11 all12.
+// 3 Worse0, its1 bowl2 is3 the4 wrong5 curve6, scattering7 precious8 waves9 everywhere10 else11.
+// 4 Fix0 one1: stretch2 that3 little4 curve5 into6 a7 true8, honest9 parabola10.
+// 5 Now0 every1 incoming2 parallel3 wave4 reflects5 to6 exactly7 the8 same9 point10.
+// 6 Put0 a1 small2 receiver3 there4, right5 where6 all7 that8 energy9 lands10.
+// 7 Suddenly0 your1 spoon2 concentrates3 the4 signal5 instead6 of7 wasting8 it9 everywhere10.
+// 8 But0 size1 still2 strangles3 it4: gain5 grows6 with7 the8 diameter9 squared10.
+// 9 Double0 the1 width2, and3 the4 collected5 power6 jumps7 four8 times9 higher10.
+// 10 So0 grow1 that2 spoon3, step4 by5 step6, into7 a8 proper9 rooftop10 dish11.
+// 11 Now0 scratches1 matter2, because3 rough4 surfaces5 scatter6 short7 waves8 very9 badly10.
+// 12 Polish0 it1 smooth2, keep3 the4 curve5 honest6, and7 aim8 it9 carefully10.
+// 13 Because0 a1 bigger2 dish3 sees4 a5 much6 narrower7 slice8 of9 sky10.
+// 14 Miss0 by1 a2 little3, and4 the5 satellite6 simply7 vanishes8 from9 it10.
+// 15 Point0 it1 at2 a3 geostationary4 satellite5, thirty-five6 thousand7 seven8 hundred9 eighty-six10 kilometres11 above12 the13 equator14.
+// 16 That0 faint1 whisper2 from3 space4 now5 lands6 concentrated7 on8 one9 receiver10.
+// 17 Same0 curve1, same2 trick3. Your4 spoon5 just6 needed7 to8 grow9 up10.
+const T={terrible:WT(0,9),curve:WT(1,2),focal:WT(1,10),tiny:WT(2,4),signal:WT(2,10),
+ wrong:WT(3,5),scattering:WT(3,7),stretch:WT(4,2),parabola:WT(4,10),parallel:WT(5,3),
+ samePoint:WT(5,9),receiver:WT(6,3),lands:WT(6,10),concentrates:WT(7,3),size:WT(8,1),
+ squared:WT(8,10),double:WT(9,0),four:WT(9,7),grow:WT(10,1),rooftop:WT(10,10),
+ scratches:WT(11,1),scatter:WT(11,6),polish:WT(12,0),aim:WT(12,8),narrower:WT(13,7),
+ miss:WT(14,0),vanishes:WT(14,8),point:WT(15,0),heroNum:WT(15,10),equator:WT(15,14),
+ whisper:WT(16,2),recv2:WT(16,10),growUp:WT(17,9)};
+
+const glc=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12; renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x1d3350);
+scene.fog=new THREE.Fog(0x1d3350,22,52);
+{ const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.5; }
+const camera=new THREE.PerspectiveCamera(44,CFG.width/CFG.height,0.05,110);
+const out=document.getElementById('out'), octx=out.getContext('2d');
+let W=720,H=1280;
+function setSize(s){ W=Math.round(CFG.width*s); H=Math.round(CFG.height*s);
+  const rs=parseFloat(Q.get('rs')||'0.75');
+  renderer.setSize(Math.max(2,Math.round(W*rs)),Math.max(2,Math.round(H*rs)),false);
+  out.width=W; out.height=H; }
+function canvasTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+const roofT=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#4a423c';g.fillRect(0,0,w,h);
+  for(let i=0;i<4200;i++){const v=58+((i*23)%46);
+    g.fillStyle=`rgba(${v+16},${v+6},${v},0.65)`;g.fillRect((i*71)%w,(i*131)%h,4,3);}
+  g.strokeStyle='rgba(24,20,18,0.55)';g.lineWidth=4;
+  for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*128,0);g.lineTo(i*128,h);g.stroke();
+    g.beginPath();g.moveTo(0,i*128);g.lineTo(w,i*128);g.stroke();}});
+roofT.repeat.set(4,3);
+const panelT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#1c3f7d';g.fillRect(0,0,w,h);
+  g.strokeStyle='rgba(140,190,255,0.8)';g.lineWidth=2;
+  for(let i=0;i<=6;i++){g.beginPath();g.moveTo(i*43,0);g.lineTo(i*43,h);g.stroke();
+    g.beginPath();g.moveTo(0,i*43);g.lineTo(w,i*43);g.stroke();}});
+const std=(c,r=0.6,m=0.1,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...extra});
+const M={
+  silver:std(0xd8e2e8,0.22,0.95,{side:THREE.DoubleSide}),
+  dishMat:std(0xc9d6e2,0.34,0.8,{side:THREE.DoubleSide}),
+  steelDark:std(0x3d454d,0.48,0.85), iron:std(0x2c3138,0.55,0.8),
+  red:std(0xc93327,0.42,0.35), cream:std(0xf3e9d2,0.7,0.05),
+  roof:std(0xffffff,0.95,0,{map:roofT}), concrete:std(0x8d8578,0.9,0),
+  brick:std(0x7d4a3a,0.9,0), wood:std(0x7c5233,0.85,0),
+  gold:std(0xd8a83c,0.35,0.9), panel:std(0xffffff,0.35,0.6,{map:panelT,side:THREE.DoubleSide}),
+  wave:new THREE.MeshBasicMaterial({color:0x53d8ff,transparent:true,opacity:0.9}),
+  waveSoft:new THREE.MeshBasicMaterial({color:0xbdf0ff,transparent:true,opacity:0.45}),
+  glowCyan:std(0x2ec8e6,0.4,0.1,{emissive:0x0e7ea8,emissiveIntensity:1.1}),
+  glowRed:std(0xe8322a,0.4,0.1,{emissive:0xa3120c,emissiveIntensity:1.0}),
+  glowAmber:std(0xffb52a,0.4,0.1,{emissive:0xa86a00,emissiveIntensity:1.0}),
+  scratch:std(0x22262c,0.8,0.3,{transparent:true,opacity:0}),
+  white:std(0xffffff,0.5,0.05), dark:std(0x141a24,0.8,0.2),
+  windowLit:new THREE.MeshBasicMaterial({color:0xffd98a}),
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene,r=0){
+  const geo=r>0?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=28){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),mat);
+  m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+function tubeBetween(a,b,r,mat,parent){
+  const d=b.clone().sub(a), len=d.length();
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,12),mat);
+  m.position.copy(a).addScaledVector(d,0.5);
+  m.quaternion.setFromUnitVectors(V3(0,1,0),d.normalize());
+  m.castShadow=true; parent.add(m); return m; }
+function dynTube(r,mat,parent){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,12),mat);
+  m.castShadow=false; parent.add(m);
+  m.userData.set=(a,b)=>{const d=b.clone().sub(a);m.scale.y=Math.max(0.001,d.length());
+    m.position.copy(a).addScaledVector(d,0.5);
+    m.quaternion.setFromUnitVectors(V3(0,1,0),d.normalize());};
+  return m; }
+function arrowDyn(r,mat,parent){
+  const g=new THREE.Group(); parent.add(g);
+  const shaft=dynTube(r,mat,g);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(r*2.7,r*7.5,12),mat);
+  cone.castShadow=false; g.add(cone);
+  g.userData.set=(a,b)=>{shaft.userData.set(a,b);
+    const d=b.clone().sub(a).normalize();
+    cone.position.copy(b).addScaledVector(d,r*3.2);
+    cone.quaternion.setFromUnitVectors(V3(0,1,0),d);};
+  return g; }
+
+scene.add(new THREE.HemisphereLight(0xbdd8ff,0x3a322a,1.05));
+const moonLight=new THREE.DirectionalLight(0xdceaff,2.6);
+moonLight.position.set(7,12,6); moonLight.castShadow=true;
+moonLight.shadow.mapSize.set(1024,1024);
+moonLight.shadow.camera.left=-11; moonLight.shadow.camera.right=11;
+moonLight.shadow.camera.top=13; moonLight.shadow.camera.bottom=-3;
+moonLight.shadow.bias=-0.0004; moonLight.shadow.radius=5;
+scene.add(moonLight);
+const fill=new THREE.PointLight(0xffd9a8,16,30,1.8); fill.position.set(-5,5,8); scene.add(fill);
+const focusLight=new THREE.PointLight(0x66d9ff,0,12,1.8); scene.add(focusLight);
+const camLight=new THREE.PointLight(0xffffff,0,12,1.9); scene.add(camLight);
+
+// ---------- rooftop world (one continuous scene) ----------
+const roof=box(36,0.3,22,M.roof,0,-0.16,1.5); roof.castShadow=false;
+box(36,1.15,0.45,M.brick,0,0.55,-5.4);              // back parapet
+box(36,0.22,0.7,M.concrete,0,1.2,-5.4);
+for(const sx of[-1,1]){ box(0.45,1.15,20,M.brick,sx*9.5,0.55,0.5);
+  box(0.7,0.22,20,M.concrete,sx*9.5,1.2,0.5); }
+// city skyline + lit windows behind parapet
+for(let i=0;i<11;i++){ const bw=2.2+((i*37)%3)*0.9, bh=2.6+((i*53)%5)*0.85;
+  const bx=-13+i*2.65, bz=-9.5-((i*29)%3)*1.4;
+  const b=box(bw,bh,0.6,std(i%2?0x2a3648:0x232f42,0.95,0),bx,bh/2+0.6,bz);
+  b.castShadow=false;
+  for(let wy=0;wy<Math.floor(bh/0.75);wy++) for(let wx=0;wx<3;wx++)
+    if((i*7+wy*3+wx)%3!==0){ const wn=box(0.22,0.3,0.05,M.windowLit,
+      bx-bw/2+0.45+wx*(bw-0.9)/2,1.15+wy*0.75,bz+0.34); wn.castShadow=false; } }
+// stars + moon
+const starDots=[];
+for(let i=0;i<90;i++){ const s=sph(0.035+((i*31)%3)*0.014,
+    new THREE.MeshBasicMaterial({color:0xeaf4ff,transparent:true,opacity:0.85}),
+    -15+((i*173)%300)/10,6.2+((i*97)%75)/10,-11-((i*41)%4));
+  s.castShadow=false; s.userData.ph=i*1.37; starDots.push(s); }
+const moon=sph(0.72,new THREE.MeshBasicMaterial({color:0xf4ecd8}),-7.6,10.4,-10.5);
+moon.castShadow=false; moon.scale.z=0.3;
+const moonHalo=sph(1.15,new THREE.MeshBasicMaterial({color:0xf4ecd8,transparent:true,opacity:0.16,depthWrite:false}),-7.6,10.4,-10.7);
+moonHalo.castShadow=false; moonHalo.scale.z=0.15;
+// water tank left, AC unit + vent right, antenna far left
+{ const g=new THREE.Group(); g.position.set(-5.6,0,-3.4); scene.add(g);
+  cyl(1.05,1.05,1.9,std(0x6e5a44,0.85,0.1),0,2.15,0,g,24);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(1.25,0.75,24),std(0x54432f,0.9,0));
+  cone.position.y=3.48; cone.castShadow=true; g.add(cone);
+  for(let i=0;i<4;i++){ const a=i/4*Math.PI*2+0.4;
+    cyl(0.07,0.07,1.25,M.steelDark,Math.cos(a)*0.85,0.62,Math.sin(a)*0.85,g); } }
+{ const g=new THREE.Group(); g.position.set(5.4,0,-3.2); scene.add(g);
+  box(1.9,1.25,1.3,std(0x9aa4ab,0.6,0.6),0,0.85,0,g,0.05);
+  cyl(0.42,0.42,0.1,M.iron,0,1.53,0,g,28);
+  for(let i=0;i<5;i++) box(1.6,0.07,0.05,M.steelDark,0,0.5+i*0.2,0.68,g); }
+tubeBetween(V3(-8.2,0,-4.6),V3(-8.2,4.6,-4.6),0.045,M.steelDark,scene);
+for(let i=0;i<4;i++) tubeBetween(V3(-8.85,3.4+i*0.38,-4.6),V3(-7.55,3.4+i*0.38,-4.6),0.028,M.steelDark,scene);
+// string of warm rooftop bulbs along parapet (background life)
+const bulbs=[];
+for(let i=0;i<13;i++){ const bx=-8.4+i*1.4, by=2.05-Math.sin(i/12*Math.PI)*0.34;
+  const b=sph(0.075,M.glowAmber,bx,by,-5.05); b.castShadow=false;
+  b.userData.ph=i*0.9; bulbs.push(b);
+  if(i>0) tubeBetween(V3(bx-1.4,2.05-Math.sin((i-1)/12*Math.PI)*0.34,-5.05),V3(bx,by,-5.05),0.014,M.dark,scene); }
+// crates + small TV monitor right foreground (payoff screen)
+box(1.15,0.85,1.0,M.wood,3.55,0.43,2.6,scene,0.03);
+box(0.95,0.7,0.85,M.wood,-3.9,0.35,2.9,scene,0.03).rotation.y=0.4;
+const tvG=new THREE.Group(); tvG.position.set(3.55,1.42,2.6); tvG.rotation.y=-0.34; scene.add(tvG);
+box(1.55,1.0,0.14,M.dark,0,0,0,tvG,0.04);
+const tvScreenMat=new THREE.MeshBasicMaterial({color:0x5a646e});
+const tvScreen=box(1.36,0.82,0.03,tvScreenMat,0,0.02,0.09,tvG); tvScreen.castShadow=false;
+const tvBars=[];
+for(let i=0;i<5;i++){ const bar=box(0.24,0.7,0.02,
+    new THREE.MeshBasicMaterial({color:[0xe8322a,0xffb52a,0x2ee66b,0x2ec8e6,0x8a5cff][i]}),
+    -0.52+i*0.26,0.02,0.115,tvG); bar.castShadow=false; tvBars.push(bar); }
+box(0.5,0.09,0.3,M.dark,0,-0.58,0,tvG);
+
+// ---------- satellite (fixed in sky, upper right) ----------
+const SAT=V3(3.9,7.7,-1.6);
+const satG=new THREE.Group(); satG.position.copy(SAT); scene.add(satG);
+box(0.85,0.85,1.15,M.gold,0,0,0,satG,0.08);
+cyl(0.34,0.46,0.5,M.silver,0,-0.62,0.25,satG,24).rotation.x=0.5;   // earth-facing horn
+for(const sx of[-1,1]){ const arm=cyl(0.045,0.045,1.15,M.steelDark,sx*0.95,0,0,satG);
+  arm.rotation.z=Math.PI/2;
+  const p=box(2.15,1.05,0.06,M.panel,sx*2.55,0,0,satG,0.02); p.rotation.y=sx*0.14; }
+sph(0.11,M.glowRed,0,0.55,0.3,satG).castShadow=false;
+const satBlink=sph(0.09,M.glowCyan,0.3,0.5,-0.4,satG); satBlink.castShadow=false;
+
+// ---------- spoon hero -> dish transformation ----------
+const CENTRE=V3(0,2.95,0.15);
+// stand the spoon/dish sits on (mount grows with dish)
+const mountG=new THREE.Group(); scene.add(mountG);
+cyl(1.15,1.35,0.3,M.concrete,0,0.15,0.15,mountG,32);
+const pole=cyl(0.13,0.17,1,M.steelDark,0,1.2,0.15,mountG,20);
+const poleJoint=sph(0.24,M.iron,0,2.2,0.15,mountG);
+// spoon: bowl (flattened ellipsoid shell look) + handle + red dot identity
+const spoonG=new THREE.Group(); spoonG.position.copy(CENTRE); scene.add(spoonG);
+const spoonBowl=sph(0.95,M.silver,0,0,0,spoonG);
+spoonBowl.scale.set(0.95,1.18,0.36);
+const spoonInner=sph(0.8,std(0xb9c8d2,0.16,0.95,{side:THREE.DoubleSide}),0,0.02,0.16,spoonG);
+spoonInner.scale.set(0.78,1.08,0.26);
+const spoonHandle=box(0.42,2.5,0.12,M.silver,0.32,-2.05,-0.12,spoonG,0.12);
+spoonHandle.rotation.z=0.16;
+sph(0.13,M.red,0.52,-3.05,-0.02,spoonG).castShadow=false;   // red identity dot
+spoonG.rotation.set(-0.42,-0.3,-0.22);
+// dish: true paraboloid lathe, R=2.2 f=1.7 depth=0.71, axis +Z local
+const R_DISH=2.2, F_DISH=1.28, DEPTH=R_DISH*R_DISH/(4*F_DISH);
+const dishG=new THREE.Group(); dishG.position.copy(CENTRE); scene.add(dishG);
+{ const pts=[]; for(let i=0;i<=22;i++){ const r=R_DISH*i/22;
+    pts.push(new THREE.Vector2(Math.max(0.001,r),r*r/(4*F_DISH))); }
+  const surf=new THREE.Mesh(new THREE.LatheGeometry(pts,56),M.dishMat);
+  surf.rotation.x=Math.PI/2;   // lathe Y axis -> +Z opening
+  surf.castShadow=true; surf.receiveShadow=true; dishG.add(surf); }
+{ const rim=new THREE.Mesh(new THREE.TorusGeometry(R_DISH,0.055,12,64),M.red);
+  rim.position.z=DEPTH; rim.castShadow=true; dishG.add(rim); }   // red rim = spoon dot identity
+cyl(0.3,0.42,0.5,M.steelDark,0,0,-0.28,dishG,24).rotation.x=Math.PI/2;  // back hub
+for(let i=0;i<6;i++){ const a=i/6*Math.PI*2;   // radial ribs on back
+  tubeBetween(V3(0,0,-0.3),V3(Math.cos(a)*R_DISH*0.96,Math.sin(a)*R_DISH*0.96,DEPTH*0.88-0.22),
+    0.035,M.steelDark,dishG); }
+// scratch marks on dish face (appear line 11, polish away line 12)
+const scratchG=new THREE.Group(); dishG.add(scratchG);
+for(let i=0;i<16;i++){ const a=i*2.399, rr=0.5+((i*53)%15)/10;
+  const sc=box(0.55+((i*37)%5)*0.12,0.035,0.02,M.scratch,
+    Math.cos(a)*rr,Math.sin(a)*rr,rr*rr/(4*F_DISH)+0.03,scratchG);
+  sc.rotation.z=a+0.7; sc.castShadow=false; }
+// receiver at focal point + support arms (world-space, follows focus)
+const recvG=new THREE.Group(); scene.add(recvG);
+const recvBody=cyl(0.2,0.3,0.72,M.steelDark,0,0,0,recvG,20);
+const recvTip=new THREE.Mesh(new THREE.ConeGeometry(0.17,0.34,20),M.glowCyan);
+recvTip.castShadow=false; recvG.add(recvTip);
+sph(0.1,M.red,0,0,0.36,recvG).castShadow=false;
+const recvArms=[dynTube(0.04,M.steelDark,scene),dynTube(0.04,M.steelDark,scene),dynTube(0.04,M.steelDark,scene)];
+// focal glow + rings
+const focalGlow=sph(0.3,new THREE.MeshBasicMaterial({color:0x9feaff,transparent:true,opacity:0,depthWrite:false}),0,0,0,scene);
+focalGlow.castShadow=false;
+const focalRings=[];
+for(let i=0;i<3;i++){ const ring=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.028,10,40),
+    new THREE.MeshBasicMaterial({color:0x53d8ff,transparent:true,opacity:0,depthWrite:false}));
+  ring.castShadow=false; scene.add(ring); focalRings.push(ring); }
+// ghost expansion ring (diameter-squared beat)
+const ghostRing=new THREE.Mesh(new THREE.TorusGeometry(1,0.03,10,64),
+  new THREE.MeshBasicMaterial({color:0xffb52a,transparent:true,opacity:0,depthWrite:false}));
+ghostRing.castShadow=false; scene.add(ghostRing);
+// beam cone satellite -> dish (narrows line 13)
+const beamMat=new THREE.MeshBasicMaterial({color:0x53d8ff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
+const beam=new THREE.Mesh(new THREE.ConeGeometry(1,1,32,1,true),beamMat);
+beam.castShadow=false; scene.add(beam);
+
+// ---------- waves: incoming parallel + reflected ----------
+const NW=9;
+const inArrows=[],reflArrows=[];
+for(let i=0;i<NW;i++){ inArrows.push(arrowDyn(0.034,M.wave,scene));
+  reflArrows.push(arrowDyn(0.03,M.waveSoft,scene)); }
+const waveDots=[];
+for(let i=0;i<26;i++){ const d=sph(0.06,M.glowCyan,0,-10,0,scene);
+  d.castShadow=false; d.userData.ph=i/26; waveDots.push(d); }
+const sparkDots=[];
+for(let i=0;i<18;i++){ const d=sph(0.045,M.glowAmber,0,-10,0,scene);
+  d.castShadow=false; d.userData={ph:(i*0.618)%1,seed:i*1.73}; sparkDots.push(d); }
+// dish surface sample points (local), deterministic
+const surfPts=[];
+for(let i=0;i<NW;i++){ const a=i/NW*Math.PI*2+0.35, rr=i===0?0.25:0.85+((i*47)%10)/10*1.15;
+  surfPts.push(V3(Math.cos(a)*rr,Math.sin(a)*rr,rr*rr/(4*F_DISH))); }
+const scatterDirs=surfPts.map((p,i)=>V3(Math.sin(i*2.7)*0.9,Math.cos(i*1.9)*0.75,0.85).normalize());
+
+// ---------- profiles ----------
+function evoAt(t){ return {
+  morph:sstep(T.stretch-0.35,T.parabola+0.25,t),          // spoon -> parabola
+  recv:sstep(T.receiver-0.35,T.lands+0.2,t),
+  conc:sstep(T.concentrates-0.3,T.concentrates+0.8,t),
+  ghost:sstep(T.squared-0.7,T.squared+0.5,t)*(1-sstep(T.double+0.4,T.rooftop,t)),
+  dbl:sstep(T.double-0.25,T.four+0.45,t),                 // width doubles
+  grow:sstep(T.grow-0.2,T.rooftop+0.35,t),                // full rooftop size
+  scratch:sstep(T.scratches-0.3,T.scatter+0.4,t)*(1-sstep(T.polish,T.aim,t)),
+  polish:sstep(T.polish-0.2,T.aim+0.3,t),
+  narrow:sstep(T.narrower-0.6,T.narrower+0.5,t),
+  miss:sstep(T.miss-0.15,T.vanishes+0.3,t)*(1-sstep(T.point,T.heroNum,t)),
+  hero:sstep(T.heroNum-0.3,T.heroNum+0.7,t),
+  whisper:sstep(T.whisper-0.3,T.recv2+0.3,t),
+  payoff:sstep(T.growUp-0.5,T.growUp+0.6,t),
+};}
+function dishScaleAt(t,e){
+  // small parabola -> receiver size -> DOUBLE width -> rooftop dish
+  let s=lerp(0.34,0.46,sstep(T.parabola,T.concentrates+0.6,t));
+  s=lerp(s,0.92,e.dbl);           // exactly double the 0.46 width
+  s=lerp(s,1.0,e.grow);
+  return s; }
+function signalAt(t,e){ // 0..1 received signal story
+  let x=0.16+0.14*sstep(T.curve,T.focal,t);
+  x=lerp(x,0.07,sstep(T.tiny,T.signal,t));                 // tiny catches almost none
+  x=lerp(x,0.05,sstep(T.wrong,T.scattering+0.4,t));        // wrong curve scatters
+  x=lerp(x,0.34,sstep(T.parabola,T.samePoint+0.4,t));      // true parabola focuses
+  x=lerp(x,0.58,e.conc);                                   // receiver concentrates
+  x=lerp(x,0.86,e.dbl);                                    // double width, 4x power
+  x=lerp(x,0.94,e.grow);
+  x=lerp(x,0.52,e.scratch);                                // scratches scatter
+  x=lerp(x,0.96,e.polish);
+  x=lerp(x,0.1,e.miss);                                    // mis-aim: vanishes
+  x=lerp(x,1.0,sstep(T.point,T.heroNum+0.5,t));            // locked on GEO satellite
+  return clamp01(x+Math.sin(t*7)*0.008); }
+
+// ---------- camera: never still, VO tez/slow ----------
+const KEYS=[
+ {t:0,            name:'hook',        tx:0,ty:3.45,d:10.2,az:-20,dy:1.7,f:43,driftAz:1.1},
+ {t:T.terrible,   name:'terrible',    tx:0,ty:3.4,d:9.6,az:-11,dy:1.6,f:42.5,driftAz:1.0,tr:0.6},
+ {t:T.focal,      name:'focal',       tx:0.4,ty:3.7,d:9.4,az:17,dy:1.45,f:43,driftAz:1.05,tr:0.62},
+ {t:T.tiny,       name:'tiny',        tx:0,ty:3.3,d:8.4,az:25,dy:1.3,f:43,driftAz:-1.0,tr:0.62},
+ {t:T.scattering, name:'scattering',  tx:-0.3,ty:3.6,d:9.8,az:-19,dy:1.5,f:43.5,driftAz:1.1,tr:0.64},
+ {t:T.parabola,   name:'parabola',    tx:0,ty:3.35,d:7.9,az:-14,dy:1.4,f:43,driftAz:1.0,tr:0.66},
+ {t:T.samePoint,  name:'same-point',  tx:0.4,ty:3.6,d:7.7,az:21,dy:1.45,f:43,driftAz:-1.05,tr:0.62},
+ {t:T.receiver,   name:'receiver',    tx:0.5,ty:3.65,d:7.6,az:28,dy:1.4,f:42.5,driftAz:-1.0,tr:0.62},
+ {t:T.concentrates,name:'concentrates',tx:0.3,ty:3.6,d:8.3,az:-19,dy:1.5,f:43,driftAz:1.1,tr:0.64},
+ {t:T.squared,    name:'squared',     tx:0,ty:3.55,d:9.3,az:-24,dy:1.55,f:43.5,driftAz:1.05,tr:0.66},
+ {t:T.four,       name:'four-times',  tx:0,ty:3.7,d:10.4,az:15,dy:1.6,f:43.5,driftAz:-1.0,tr:0.68},
+ {t:T.rooftop,    name:'rooftop',     tx:0,ty:3.8,d:11.4,az:23,dy:1.7,f:44,driftAz:-1.05,tr:0.68},
+ {t:T.scratches,  name:'scratches',   tx:-0.4,ty:3.8,d:9.6,az:-16,dy:1.45,f:43,driftAz:1.1,tr:0.64},
+ {t:T.aim,        name:'aim',         tx:0.4,ty:4.1,d:10.8,az:-22,dy:1.6,f:43.5,driftAz:1.05,tr:0.66},
+ {t:T.narrower,   name:'narrower',    tx:0.8,ty:4.6,d:12.6,az:14,dy:1.85,f:44,driftAz:-1.0,tr:0.7},
+ {t:T.vanishes,   name:'vanishes',    tx:0,ty:3.8,d:10.2,az:24,dy:1.55,f:43.5,driftAz:-1.1,tr:0.64},
+ {t:T.heroNum,    name:'hero',        tx:0.6,ty:4.45,d:12.2,az:-15,dy:1.9,f:43.5,driftAz:1.0,tr:0.72},
+ {t:T.whisper,    name:'whisper',     tx:0.6,ty:3.9,d:10.6,az:-21,dy:1.55,f:43,driftAz:1.05,tr:0.66},
+ {t:T.growUp,     name:'payoff',      tx:0,ty:3.75,d:12.4,az:25,dy:1.7,f:44,driftAz:-1.35,tr:0.82,driftD:0.1},
+];
+window.__cues=KEYS.map(k=>({t:+k.t.toFixed(2),name:k.name,pose:k.name}));
+function driftPose(k,dt){ const dd=(k.driftD!==undefined?k.driftD:-0.15)*dt;
+  return {tx:k.tx+Math.sign(k.driftAz)*0.025*dt,ty:k.ty+0.018*dt,
+    d:Math.max(7.2,k.d+dd),az:k.az+k.driftAz*dt,dy:k.dy-0.04*dt,f:k.f}; }
+function camParamsAt(t){ let i=0; for(let j=0;j<KEYS.length;j++) if(t>=KEYS[j].t) i=j;
+  const k=KEYS[i],nxt=KEYS[i+1];
+  if(nxt){ const tr=nxt.tr||0.68,tStart=nxt.t-tr;
+    if(t>=tStart){ const from=driftPose(k,Math.max(0,tStart-k.t));
+      const u=smoother((t-tStart)/tr),q={};
+      for(const key of['tx','ty','d','az','dy','f']) q[key]=lerp(from[key],nxt[key],u);
+      return {q,phase:'fast',to:nxt.name}; } }
+  return {q:driftPose(k,Math.max(0,t-k.t)),phase:'slow',to:k.name}; }
+function camAt(t){ const {q,phase,to}=camParamsAt(t); const azr=q.az*Math.PI/180;
+  const p=V3(q.tx+q.d*Math.sin(azr),q.ty+q.dy,q.d*Math.cos(azr)), l=V3(q.tx,q.ty,0);
+  let pulse=0; for(const k of KEYS){const dt=t-k.t;
+    if(dt>=-0.1&&dt<1.2) pulse=Math.max(pulse,Math.exp(-Math.max(0,dt)*3.5));}
+  window.__camState={t:+t.toFixed(3),phase,to,tx:+q.tx.toFixed(3),ty:+q.ty.toFixed(3),
+    d:+q.d.toFixed(3),az:+q.az.toFixed(2),dy:+q.dy.toFixed(3),f:+q.f.toFixed(2)};
+  return {p,l,f:q.f,pulse,target:l}; }
+window.__camAt=t=>{const r=camParamsAt(t);return{...r.q,phase:r.phase,to:r.to};};
+let focusWorld=V3(0.6,4.2,1.2), recvWorld=V3(0.6,4.2,1.2);
+const LABELS=[
+ {txt:'FOCAL POINT',t0:T.focal,t1:LE(5)+0.6,at:()=>focusWorld,dx:0.1,dy:-0.04,big:true},
+ {txt:'RECEIVER',t0:T.receiver,t1:LE(7)+0.6,at:()=>recvWorld,dx:0.09,dy:0.05,big:true},
+ {txt:'35,786 KM',t0:T.heroNum,t1:LE(15)+1.1,at:()=>V3(2.1,6.3,-2.2),dx:0,dy:-0.1,huge:true},
+];
+function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
+window.__project=(x,y,z)=>{const p=project(V3(x,y,z));return[p[0]/W,p[1]/H];};
+
+const _axis=V3(0,0,1), _v1=V3(), _v2=V3(), _v3=V3();
+function update(t){
+  const c=camAt(t); camera.position.copy(c.p); camera.lookAt(c.l);
+  camLight.position.set(c.target.x,c.target.y+0.4,c.target.z+2.6);
+  camLight.intensity=c.pulse*7;
+  camera.fov=c.f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  window.__pulse=c.pulse;
+  const e=evoAt(t), sig=signalAt(t,e), dScale=dishScaleAt(t,e);
+  // background life
+  starDots.forEach(s=>{ s.material.opacity=0.55+0.4*Math.sin(t*2.2+s.userData.ph); });
+  bulbs.forEach(b=>{ const s=1+0.16*Math.sin(t*3.1+b.userData.ph); b.scale.setScalar(s); });
+  satG.position.set(SAT.x+Math.sin(t*0.32)*0.14,SAT.y+Math.sin(t*0.47)*0.11,SAT.z);
+  satG.rotation.z=Math.sin(t*0.4)*0.045; satG.rotation.y=Math.sin(t*0.27)*0.09;
+  satBlink.visible=Math.sin(t*4.2)>0.25;
+  M.gold.color.setHex(0xd8a83c).multiplyScalar(1-e.miss*0.45);
+  // spoon -> dish morph (same centre, handle shrinks as mount grows)
+  const spoonScale=(1-e.morph)*(1-e.payoff)+e.payoff*0.46;
+  spoonG.visible=spoonScale>0.02;
+  spoonG.scale.setScalar(Math.max(0.001,spoonScale));
+  spoonG.position.set(lerp(CENTRE.x,-1.85,e.payoff),lerp(CENTRE.y,1.85,e.payoff),
+    lerp(CENTRE.z,2.7,e.payoff));
+  spoonG.rotation.set(-0.42+Math.sin(t*0.8)*0.02,-0.3,-0.22+e.payoff*0.35);
+  dishG.visible=e.morph>0.02;
+  dishG.scale.setScalar(Math.max(0.001,dScale*(0.35+0.65*e.morph)));
+  dishG.position.set(CENTRE.x,CENTRE.y+ (dScale-0.4)*0.55,CENTRE.z);
+  // aim: dish +Z axis tracks satellite; miss slips the aim point away
+  const aimPt=satG.position.clone();
+  aimPt.x-=e.miss*7.5; aimPt.y-=e.miss*2.2;
+  // gentle tracking sway so the dish is never frozen
+  aimPt.x+=Math.sin(t*0.55)*0.12*(1-e.miss); aimPt.y+=Math.cos(t*0.43)*0.09*(1-e.miss);
+  dishG.lookAt(aimPt);
+  dishG.updateMatrixWorld(true);
+  const axis=_axis.clone().applyQuaternion(dishG.quaternion).normalize();
+  focusWorld=dishG.localToWorld(V3(0,0,F_DISH));
+  recvWorld=focusWorld.clone();
+  // mount pole grows to dish back
+  const backPt=dishG.localToWorld(V3(0,0,-0.35));
+  pole.scale.y=Math.max(0.2,backPt.y-0.3);
+  pole.position.set(backPt.x*0.55,(backPt.y+0.3)/2,0.15+(backPt.z-0.15)*0.4);
+  poleJoint.position.set(backPt.x*0.8,backPt.y-0.18,backPt.z*0.7+0.05);
+  poleJoint.scale.setScalar(0.7+dScale*0.6);
+  // dish surface: scratches + polish shine
+  M.scratch.opacity=0.85*e.scratch;
+  M.dishMat.roughness=lerp(0.42,0.14,e.polish)+e.scratch*0.3;
+  // receiver at focus, tip pointing back into dish
+  recvG.visible=e.recv>0.02&&e.morph>0.5;
+  recvG.scale.setScalar(Math.max(0.001,e.recv*(0.85+dScale*0.75)));
+  recvG.position.copy(focusWorld);
+  recvG.quaternion.copy(dishG.quaternion);
+  recvBody.rotation.x=Math.PI/2; recvBody.position.z=0.18;
+  recvTip.rotation.x=-Math.PI/2; recvTip.position.z=-0.22;
+  recvArms.forEach((arm,i)=>{ arm.visible=recvG.visible;
+    if(!arm.visible)return;
+    const a=i/3*Math.PI*2+0.5;
+    const rimPt=dishG.localToWorld(V3(Math.cos(a)*R_DISH*0.97,Math.sin(a)*R_DISH*0.97,DEPTH));
+    arm.userData.set(rimPt,focusWorld.clone().addScaledVector(axis,0.3)); });
+  // focal glow + rings follow signal
+  focalGlow.position.copy(focusWorld);
+  const glowS=(0.35+sig*1.15)*(0.9+0.12*Math.sin(t*8));
+  focalGlow.scale.setScalar(Math.max(0.001,glowS));
+  focalGlow.material.opacity=0.55*sig*sstep(T.curve-0.4,T.focal,t);
+  focalRings.forEach((ring,i)=>{ const u=((t*0.55+i/3)%1);
+    ring.position.copy(focusWorld); ring.quaternion.copy(dishG.quaternion);
+    ring.scale.setScalar((0.5+u*1.7)*(0.5+dScale*0.6));
+    ring.material.opacity=0.5*(1-u)*sig*e.conc; });
+  focusLight.position.copy(focusWorld).add(V3(0,0.3,1.2));
+  focusLight.intensity=11*sig;
+  // ghost ring = diameter-squared expansion
+  ghostRing.position.copy(dishG.position).addScaledVector(axis,DEPTH*dScale);
+  ghostRing.quaternion.copy(dishG.quaternion);
+  ghostRing.scale.setScalar(R_DISH*dScale*(1+e.ghost*0.85));
+  ghostRing.material.opacity=0.75*e.ghost;
+  // beam cone: satellite -> dish, narrows on narrower beat
+  const beamOn=sstep(T.aim-0.4,T.narrower,t)*(1-e.miss*0.85);
+  beamMat.opacity=0.13*beamOn;
+  beam.visible=beamOn>0.03;
+  if(beam.visible){ const from=satG.position.clone().add(V3(-0.2,-0.7,0.3));
+    const to=dishG.position.clone().addScaledVector(axis,DEPTH*dScale);
+    const mid=from.clone().add(to).multiplyScalar(0.5), len=from.distanceTo(to);
+    beam.position.copy(mid); beam.scale.set(lerp(3.4,2.35,e.narrow),len,lerp(3.4,2.35,e.narrow));
+    beam.quaternion.setFromUnitVectors(V3(0,1,0),from.clone().sub(to).normalize()); }
+  // ---- waves: parallel in, reflected out (scatter -> converge) ----
+  const converge=sstep(T.stretch,T.parabola+0.3,t);       // 0 scatter, 1 true focus
+  const waveOn=sstep(0.15,0.7,t);
+  M.wave.opacity=0.9*waveOn*(0.35+0.65*Math.max(sig,0.25));
+  M.waveSoft.opacity=0.5*waveOn;
+  const inDir=satG.position.clone().sub(dishG.position).normalize(); // dish -> satellite
+  surfPts.forEach((lp,i)=>{
+    let surf;
+    if(e.morph<0.5){ // spoon bowl points
+      surf=V3(CENTRE.x+lp.x*0.34,CENTRE.y+lp.y*0.42,CENTRE.z+0.34); }
+    else surf=dishG.localToWorld(lp.clone());
+    // incoming parallel arrow: from satellite direction, offset when mis-aimed
+    const missOff=V3(-e.miss*1.7,-e.miss*0.5,0);
+    const org=surf.clone().addScaledVector(inDir,3.1).add(missOff);
+    inArrows[i].visible=waveOn>0.05;
+    inArrows[i].userData.set(org.clone().lerp(surf,0.3+0.06*Math.sin(t*3.4+i)),surf.clone().add(missOff.clone().multiplyScalar(0.35)));
+    // reflected: scatter before parabola / scratches, converge after
+    const scatterAmt=Math.max(1-converge,e.scratch*0.75,e.miss*0.8);
+    const focusTarget=focusWorld.clone();
+    const scatterTarget=surf.clone().addScaledVector(scatterDirs[i],1.7);
+    const reflTarget=scatterTarget.lerp(focusTarget,1-scatterAmt);
+    reflArrows[i].visible=waveOn>0.05&&t>T.curve-0.5;
+    reflArrows[i].userData.set(surf,reflTarget);
+  });
+  // signal dots: satellite -> dish surface -> receiver (whisper stream strongest)
+  waveDots.forEach((d,i)=>{ const u=((t*0.42+d.userData.ph)%1);
+    const lp=surfPts[i%NW];
+    const surf=e.morph<0.5?V3(CENTRE.x+lp.x*0.34,CENTRE.y+lp.y*0.42,CENTRE.z+0.34)
+      :dishG.localToWorld(lp.clone());
+    const start=satG.position.clone().add(V3(-0.2,-0.7,0.3));
+    if(u<0.72) d.position.copy(start.clone().lerp(surf,u/0.72));
+    else d.position.copy(surf.clone().lerp(focusWorld,(u-0.72)/0.28));
+    const sc=(0.5+sig)*(0.7+e.whisper*0.7);
+    d.scale.setScalar(Math.max(0.001,sc));
+    d.visible=waveOn>0.1&&sig>0.12; });
+  // polish sparkles on dish face
+  sparkDots.forEach(d=>{ const on=e.polish*(1-e.miss);
+    d.visible=on>0.15; if(!on)return;
+    const u=((t*0.5+d.userData.ph)%1), a=d.userData.seed*2.4+u*1.2, rr=0.6+u*1.5;
+    d.position.copy(dishG.localToWorld(V3(Math.cos(a)*rr,Math.sin(a)*rr,rr*rr/(4*F_DISH)+0.12)));
+    d.scale.setScalar(Math.max(0.001,Math.sin(u*Math.PI)*on)); });
+  // TV: static grey -> colour bars on whisper/payoff
+  const tvOn=Math.max(e.whisper*sig,e.payoff);
+  tvScreenMat.color.setHex(0x5a646e).lerp(new THREE.Color(0x16324a),tvOn);
+  tvBars.forEach((bar,i)=>{ bar.visible=tvOn>0.25;
+    bar.scale.y=Math.max(0.001,sstep(0.25,0.85,tvOn)); });
+  window.__audit={t:+t.toFixed(2),sig:+sig.toFixed(2),morph:+e.morph.toFixed(2),
+    dishScale:+dScale.toFixed(2),scratch:+e.scratch.toFixed(2),miss:+e.miss.toFixed(2),
+    focus:focusWorld.toArray().map(v=>+v.toFixed(2))};
+}
+function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
+  let cur=SEQ[0]; for(const s of SEQ) if(s.t0-0.15<=t) cur=s;
+  const li=cur.li, inLine=SEQ.filter(s=>s.li===li), last=inLine.at(-1);
+  const nxt=SEQ.find(s=>s.li===li+1);
+  if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
+  const said=inLine.filter(s=>s.t0-0.05<=t);
+  return[li,said.length?said.at(-1).k:-1,true]; }
+function drawOverlay(t){
+  for(const L of LABELS){
+    const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
+    const [ax,ay]=project(L.at());
+    const s=Math.round(H*(L.huge?0.056:L.big?0.034:0.027));
+    octx.font=`700 ${s}px Montserrat,"Segoe UI",sans-serif`;
+    const tw=octx.measureText(L.txt).width, pw=tw+s*1.5, ph=s*1.75;
+    let px=ax+L.dx*W-pw/2, py=ay+L.dy*H-ph/2+(1-a)*H*0.012;
+    px=Math.max(10,Math.min(W-pw-10,px)); py=Math.max(H*0.205,Math.min(H-ph-H*0.03,py));
+    octx.globalAlpha=a;
+    octx.strokeStyle='rgba(255,255,255,0.75)'; octx.lineWidth=Math.max(2,H*0.0016);
+    octx.beginPath(); octx.moveTo(ax,ay); octx.lineTo(px+pw/2,py+ph/2); octx.stroke();
+    octx.fillStyle='#fff'; octx.beginPath(); octx.arc(ax,ay,Math.max(3,H*0.0035),0,7); octx.fill();
+    octx.fillStyle=L.huge?'rgba(6,32,52,0.94)':'rgba(10,16,24,0.84)';
+    octx.beginPath(); octx.roundRect(px,py,pw,ph,ph/2); octx.fill();
+    octx.strokeStyle=L.huge?'#53d8ff':'rgba(140,220,245,0.9)';
+    octx.lineWidth=Math.max(2,H*(L.huge?0.0026:0.0018)); octx.stroke();
+    octx.fillStyle='#fff'; octx.textBaseline='middle'; octx.textAlign='center';
+    octx.fillText(L.txt,px+pw/2,py+ph/2+1); octx.textAlign='left';
+    octx.globalAlpha=1;
+  }
+  { const fl=t-T.terrible;
+    if(fl>=-0.02&&fl<1.15){ const a=sstep(-0.02,0.10,fl)*(1-sstep(0.88,1.15,fl));
+      const pop=1+0.16*Math.exp(-Math.max(0,fl)*7);
+      let fs=Math.round(H*0.058*pop);
+      const setF=()=>{octx.font=`${fs}px Anton,"Arial Narrow",sans-serif`;};
+      setF(); while(octx.measureText('A TERRIBLE ONE').width>W*0.82&&fs>24){ fs-=4; setF(); }
+      octx.save(); octx.globalAlpha=a; octx.textAlign='center'; octx.textBaseline='middle';
+      octx.lineJoin='round'; octx.miterLimit=2;
+      octx.shadowColor='rgba(255,30,30,0.95)'; octx.shadowBlur=fs*0.2;
+      octx.shadowOffsetX=fs*0.045; octx.shadowOffsetY=fs*0.045;
+      octx.strokeStyle='#000'; octx.lineWidth=fs*0.20;
+      octx.strokeText('A TERRIBLE ONE',W/2,H*0.315); octx.strokeText('A TERRIBLE ONE',W/2,H*0.315);
+      octx.shadowColor='transparent'; octx.fillStyle='#fff';
+      octx.fillText('A TERRIBLE ONE',W/2,H*0.315);
+      octx.restore(); octx.textAlign='left'; } }
+  const [li,wi,show]=captionAt(t); if(!show||li<0) return;
+  const words=LINES[li]; const chunks=[]; let ci=0;
+  while(ci<words.length){ let n=Math.min(3,words.length-ci);
+    if(words.length-ci===4) n=2; chunks.push([ci,ci+n-1]); ci+=n; }
+  const cur=wi<0?chunks[0]:(chunks.find(c=>wi>=c[0]&&wi<=c[1])||chunks.at(-1));
+  const clean=w=>w.replace(/[^A-Za-z0-9'\-]/g,'').toUpperCase();
+  const chunkWords=[]; for(let k=cur[0];k<=cur[1];k++) chunkWords.push(clean(words[k]));
+  let size=Math.round(H*0.048);
+  const setFont=()=>{octx.font=`${size}px Anton,"Arial Narrow",sans-serif`;};
+  setFont();
+  const sp=()=>octx.measureText(' ').width*2.7;
+  let total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1);
+  while(total>W*0.80&&size>20){ size-=4; setFont();
+    total=chunkWords.reduce((a,w)=>a+octx.measureText(w).width,0)+sp()*(chunkWords.length-1); }
+  octx.textBaseline='middle'; octx.lineJoin='round'; octx.miterLimit=2;
+  let x=W/2-total/2; const y=H*0.145;
+  chunkWords.forEach((wd,n)=>{
+    const k=cur[0]+n, active=(k===wi);
+    const wStart=(SEQ.find(s2=>s2.li===li&&s2.k===k)||{t0:t}).t0;
+    const scale=active?1.07+0.11*Math.exp(-Math.max(0,t-wStart)*9):1.0;
+    octx.save(); octx.translate(x+octx.measureText(wd).width/2,y); octx.scale(scale,scale);
+    octx.textAlign='center';
+    octx.shadowColor=active?'rgba(255,30,30,0.95)':'rgba(220,20,20,0.75)';
+    octx.shadowBlur=size*(active?0.2:0.14); octx.shadowOffsetX=size*0.045; octx.shadowOffsetY=size*0.045;
+    octx.strokeStyle='#000'; octx.lineWidth=size*0.20;
+    octx.strokeText(wd,0,0); octx.strokeText(wd,0,0);
+    octx.shadowColor='transparent'; octx.fillStyle='#fff'; octx.fillText(wd,0,0);
+    octx.restore(); octx.textAlign='left';
+    x+=octx.measureText(wd).width+sp(); });
+}
+const grainC=document.createElement('canvas');
+{ grainC.width=grainC.height=256; const g=grainC.getContext('2d');
+  const img=g.createImageData(256,256);
+  for(let i=0;i<img.data.length;i+=4){ const v=110+((i*2654435761)%90);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
+  g.putImageData(img,0,0); }
+function drawFrame(t){
+  update(t);
+  renderer.setRenderTarget(null); renderer.render(scene,camera);
+  octx.globalAlpha=1;
+  try{ if(W<=800)octx.filter='saturate(1.07) contrast(1.05) brightness(1.02)'; }catch(e){}
+  octx.drawImage(glc,0,0,W,H);
+  try{ octx.filter='none'; }catch(e){}
+  { const vg=octx.createRadialGradient(W/2,H*0.46,H*0.30,W/2,H*0.46,H*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(4,10,20,${0.18+0.15*(window.__pulse||0)})`);
+    octx.fillStyle=vg; octx.fillRect(0,0,W,H); }
+  { if(W<=800){ const fi=Math.round(t*CFG.fps), ox=(fi*73)%256, oy=(fi*149)%256;
+    octx.globalAlpha=0.04; octx.globalCompositeOperation='overlay';
+    for(let x=-ox;x<W;x+=256) for(let y=-oy;y<H;y+=256) octx.drawImage(grainC,x,y);
+    octx.globalAlpha=1; octx.globalCompositeOperation='source-over'; } }
+  const fade=(1-sstep(0,0.12,t));
+  if(fade>0){octx.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;octx.fillRect(0,0,W,H);}
+  drawOverlay(t);
+}
+for(const src of['build/anton-latin-400-normal.woff2',
+  'https://cdn.jsdelivr.net/npm/@fontsource/anton@5/files/anton-latin-400-normal.woff2']){
+  try{ const f=new FontFace('Anton',`url(${src})`); await f.load(); document.fonts.add(f); break; }catch(e){} }
+for(const w of[600,700,800]){ for(const src of[`build/montserrat-latin-${w}-normal.woff2`,
+  `https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2`]){
+  try{ const f=new FontFace('Montserrat',`url(${src})`,{weight:String(w)});
+  await f.load(); document.fonts.add(f); break;}catch(e){} } }
+setSize(parseFloat(Q.get('scale')||(RENDER?'1':'0.5')));
+window.__info={fps:CFG.fps,frames:FRAMES,width:CFG.width,height:CFG.height,
+  duration:CFG.duration,voiceOffset:CFG.voiceOffset,estimatedTiming:false};
+window.__frame=(i,type='image/jpeg',q=0.95)=>{drawFrame(i/CFG.fps);return out.toDataURL(type,q);};
+window.__ready=true;
+if(!RENDER){ let t0=parseFloat(Q.get('t')||'1');
+  const loop=now=>{drawFrame((t0+now/1000)%CFG.duration);requestAnimationFrame(loop);};
+  requestAnimationFrame(loop); }
+</script></body></html>

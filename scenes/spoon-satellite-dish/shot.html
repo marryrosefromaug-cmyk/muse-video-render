@@ -203,14 +203,51 @@ for(let i=0;i<5;i++){ const bar=box(0.24,0.7,0.02,
     -0.52+i*0.26,0.02,0.115,tvG); bar.castShadow=false; tvBars.push(bar); }
 box(0.5,0.09,0.3,M.dark,0,-0.58,0,tvG);
 
+// ground mat under mount + foreground/mid props (small-dish beats never empty)
+{ const mat1=cyl(2.75,2.75,0.05,std(0x2c3e4a,0.95,0),0,0.025,0.35,scene,44); mat1.castShadow=false;
+  for(const rr of[2.35,1.8,1.25]){ const ring=new THREE.Mesh(new THREE.TorusGeometry(rr,0.035,8,56),
+      std(0x3a5a6a,0.9,0)); ring.rotation.x=Math.PI/2; ring.position.set(0,0.055,0.35);
+    ring.castShadow=false; scene.add(ring); } }
+{ // coiled cable, front-left
+  for(let i=0;i<3;i++){ const coil=new THREE.Mesh(new THREE.TorusGeometry(0.52-i*0.09,0.07,10,36),M.iron);
+    coil.rotation.x=Math.PI/2; coil.position.set(-2.35,0.09+i*0.11,3.35); coil.castShadow=true; scene.add(coil); }
+  tubeBetween(V3(-1.9,0.08,3.1),V3(-0.7,0.06,1.7),0.045,M.iron,scene); }
+{ // red toolbox, left-mid
+  const tb=new THREE.Group(); tb.position.set(-3.25,0,1.55); tb.rotation.y=0.5; scene.add(tb);
+  box(1.25,0.55,0.62,M.red,0,0.3,0,tb,0.05); box(1.3,0.14,0.66,M.steelDark,0,0.62,0,tb,0.04);
+  const hd=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.04,10,24,Math.PI),M.steelDark);
+  hd.position.y=0.7; tb.add(hd);
+  box(0.16,0.2,0.05,M.gold,0,0.48,0.34,tb); }
+{ // potted plant, right-mid + stool left-back
+  const g=new THREE.Group(); g.position.set(3.35,0,0.55); scene.add(g);
+  cyl(0.42,0.32,0.7,std(0xa85a3c,0.9,0),0,0.35,0,g,20);
+  for(let i=0;i<8;i++){ const lf=sph(0.4,i%2?std(0x3e7d3a,0.9,0):std(0x57964c,0.9,0),
+      Math.sin(i*2.4)*0.36,1.0+((i*29)%5)*0.2,Math.cos(i*2.4)*0.28,g);
+    lf.scale.set(0.55,1.3,0.22); lf.rotation.z=Math.sin(i*2.4)*0.6; }
+  const st=new THREE.Group(); st.position.set(-3.6,0,-1.5); scene.add(st);
+  cyl(0.55,0.55,0.1,M.wood,0,0.95,0,st,24);
+  for(let i=0;i<3;i++){ const a=i/3*Math.PI*2;
+    tubeBetween(V3(Math.cos(a)*0.42,0.9,Math.sin(a)*0.42),V3(Math.cos(a)*0.52,0,Math.sin(a)*0.52),0.045,M.steelDark,st); } }
+{ // vent pipe + chimney, back-mid (silhouette fill)
+  cyl(0.34,0.38,1.9,M.steelDark,-4.7,0.95,-4.4,scene,20);
+  const cap=new THREE.Mesh(new THREE.ConeGeometry(0.55,0.45,20),M.iron);
+  cap.position.set(-4.7,2.1,-4.4); cap.castShadow=true; scene.add(cap);
+  box(1.1,2.1,1.1,M.brick,4.9,1.05,-4.5,scene,0.03);
+  box(1.3,0.18,1.3,M.concrete,4.9,2.18,-4.5,scene,0.02);
+  cyl(0.3,0.3,0.5,M.steelDark,4.9,2.45,-4.5,scene,18); }
+{ // puddle sheen, front-right roof
+  const pud=cyl(0.95,0.95,0.02,std(0x5a86a8,0.08,0.7,{transparent:true,opacity:0.75}),2.5,0.02,3.6,scene,32);
+  pud.castShadow=false; pud.scale.set(1.35,1,0.75); }
+
 // ---------- satellite (fixed in sky, upper right) ----------
-const SAT=V3(3.9,7.7,-1.6);
+const SAT=V3(2.15,6.85,-2.1);
 const satG=new THREE.Group(); satG.position.copy(SAT); scene.add(satG);
 box(0.85,0.85,1.15,M.gold,0,0,0,satG,0.08);
 cyl(0.34,0.46,0.5,M.silver,0,-0.62,0.25,satG,24).rotation.x=0.5;   // earth-facing horn
-for(const sx of[-1,1]){ const arm=cyl(0.045,0.045,1.15,M.steelDark,sx*0.95,0,0,satG);
+for(const sx of[-1,1]){ const arm=cyl(0.045,0.045,0.85,M.steelDark,sx*0.8,0,0,satG);
   arm.rotation.z=Math.PI/2;
-  const p=box(2.15,1.05,0.06,M.panel,sx*2.55,0,0,satG,0.02); p.rotation.y=sx*0.14; }
+  const p=box(1.65,0.95,0.06,M.panel,sx*2.0,0,0,satG,0.02); p.rotation.y=sx*0.14;
+  box(1.7,0.07,0.08,M.steelDark,sx*2.0,0.5,0,satG); box(1.7,0.07,0.08,M.steelDark,sx*2.0,-0.5,0,satG); }
 sph(0.11,M.glowRed,0,0.55,0.3,satG).castShadow=false;
 const satBlink=sph(0.09,M.glowCyan,0.3,0.5,-0.4,satG); satBlink.castShadow=false;
 
@@ -223,13 +260,16 @@ const pole=cyl(0.13,0.17,1,M.steelDark,0,1.2,0.15,mountG,20);
 const poleJoint=sph(0.24,M.iron,0,2.2,0.15,mountG);
 // spoon: bowl (flattened ellipsoid shell look) + handle + red dot identity
 const spoonG=new THREE.Group(); spoonG.position.copy(CENTRE); scene.add(spoonG);
-const spoonBowl=sph(0.95,M.silver,0,0,0,spoonG);
+const spoonMat=M.silver.clone(); spoonMat.transparent=true;
+const spoonInnerMat=std(0xb9c8d2,0.16,0.95,{side:THREE.DoubleSide,transparent:true});
+const spoonRedMat=M.red.clone(); spoonRedMat.transparent=true;
+const spoonBowl=sph(0.95,spoonMat,0,0,0,spoonG);
 spoonBowl.scale.set(0.95,1.18,0.36);
-const spoonInner=sph(0.8,std(0xb9c8d2,0.16,0.95,{side:THREE.DoubleSide}),0,0.02,0.16,spoonG);
+const spoonInner=sph(0.8,spoonInnerMat,0,0.02,0.16,spoonG);
 spoonInner.scale.set(0.78,1.08,0.26);
-const spoonHandle=box(0.42,2.5,0.12,M.silver,0.32,-2.05,-0.12,spoonG,0.12);
+const spoonHandle=box(0.42,2.5,0.12,spoonMat,0.32,-2.05,-0.12,spoonG,0.12);
 spoonHandle.rotation.z=0.16;
-sph(0.13,M.red,0.52,-3.05,-0.02,spoonG).castShadow=false;   // red identity dot
+const spoonDot=sph(0.13,spoonRedMat,0.52,-3.05,-0.02,spoonG); spoonDot.castShadow=false; // red identity dot
 spoonG.rotation.set(-0.42,-0.3,-0.22);
 // dish: true paraboloid lathe, R=2.2 f=1.7 depth=0.71, axis +Z local
 const R_DISH=2.2, F_DISH=1.28, DEPTH=R_DISH*R_DISH/(4*F_DISH);
@@ -293,7 +333,7 @@ const scatterDirs=surfPts.map((p,i)=>V3(Math.sin(i*2.7)*0.9,Math.cos(i*1.9)*0.75
 
 // ---------- profiles ----------
 function evoAt(t){ return {
-  morph:sstep(T.stretch-0.35,T.parabola+0.25,t),          // spoon -> parabola
+  morph:sstep(T.stretch-0.55,T.parabola+0.85,t),          // spoon -> parabola (long, smooth)
   recv:sstep(T.receiver-0.35,T.lands+0.2,t),
   conc:sstep(T.concentrates-0.3,T.concentrates+0.8,t),
   ghost:sstep(T.squared-0.7,T.squared+0.5,t)*(1-sstep(T.double+0.4,T.rooftop,t)),
@@ -309,9 +349,9 @@ function evoAt(t){ return {
 };}
 function dishScaleAt(t,e){
   // small parabola -> receiver size -> DOUBLE width -> rooftop dish
-  let s=lerp(0.34,0.46,sstep(T.parabola,T.concentrates+0.6,t));
-  s=lerp(s,0.92,e.dbl);           // exactly double the 0.46 width
-  s=lerp(s,1.0,e.grow);
+  let s=lerp(0.42,0.5,sstep(T.parabola,T.concentrates+0.6,t));
+  s=lerp(s,1.0,e.dbl);            // exactly double the 0.5 width
+  s=lerp(s,1.02,e.grow);
   return s; }
 function signalAt(t,e){ // 0..1 received signal story
   let x=0.16+0.14*sstep(T.curve,T.focal,t);
@@ -334,11 +374,11 @@ const KEYS=[
  {t:T.focal,      name:'focal',       tx:0.4,ty:3.7,d:9.4,az:17,dy:1.45,f:43,driftAz:1.05,tr:0.62},
  {t:T.tiny,       name:'tiny',        tx:0,ty:3.3,d:8.4,az:25,dy:1.3,f:43,driftAz:-1.0,tr:0.62},
  {t:T.scattering, name:'scattering',  tx:-0.3,ty:3.6,d:9.8,az:-19,dy:1.5,f:43.5,driftAz:1.1,tr:0.64},
- {t:T.parabola,   name:'parabola',    tx:0,ty:3.35,d:7.9,az:-14,dy:1.4,f:43,driftAz:1.0,tr:0.66},
- {t:T.samePoint,  name:'same-point',  tx:0.4,ty:3.6,d:7.7,az:21,dy:1.45,f:43,driftAz:-1.05,tr:0.62},
- {t:T.receiver,   name:'receiver',    tx:0.5,ty:3.65,d:7.6,az:28,dy:1.4,f:42.5,driftAz:-1.0,tr:0.62},
- {t:T.concentrates,name:'concentrates',tx:0.3,ty:3.6,d:8.3,az:-19,dy:1.5,f:43,driftAz:1.1,tr:0.64},
- {t:T.squared,    name:'squared',     tx:0,ty:3.55,d:9.3,az:-24,dy:1.55,f:43.5,driftAz:1.05,tr:0.66},
+ {t:T.parabola,   name:'parabola',    tx:0,ty:3.15,d:6.4,az:-14,dy:1.4,f:43,driftAz:1.0,tr:0.66},
+ {t:T.samePoint,  name:'same-point',  tx:0.35,ty:3.25,d:6.4,az:21,dy:1.45,f:43,driftAz:-1.05,tr:0.62},
+ {t:T.receiver,   name:'receiver',    tx:0.45,ty:3.3,d:6.3,az:28,dy:1.4,f:42.5,driftAz:-1.0,tr:0.62},
+ {t:T.concentrates,name:'concentrates',tx:0.3,ty:3.3,d:7.0,az:-19,dy:1.5,f:43,driftAz:1.1,tr:0.64},
+ {t:T.squared,    name:'squared',     tx:0,ty:3.55,d:8.4,az:-24,dy:1.55,f:43.5,driftAz:1.05,tr:0.66},
  {t:T.four,       name:'four-times',  tx:0,ty:3.7,d:10.4,az:15,dy:1.6,f:43.5,driftAz:-1.0,tr:0.68},
  {t:T.rooftop,    name:'rooftop',     tx:0,ty:3.8,d:11.4,az:23,dy:1.7,f:44,driftAz:-1.05,tr:0.68},
  {t:T.scratches,  name:'scratches',   tx:-0.4,ty:3.8,d:9.6,az:-16,dy:1.45,f:43,driftAz:1.1,tr:0.64},
@@ -347,12 +387,12 @@ const KEYS=[
  {t:T.vanishes,   name:'vanishes',    tx:0,ty:3.8,d:10.2,az:24,dy:1.55,f:43.5,driftAz:-1.1,tr:0.64},
  {t:T.heroNum,    name:'hero',        tx:0.6,ty:4.45,d:12.2,az:-15,dy:1.9,f:43.5,driftAz:1.0,tr:0.72},
  {t:T.whisper,    name:'whisper',     tx:0.6,ty:3.9,d:10.6,az:-21,dy:1.55,f:43,driftAz:1.05,tr:0.66},
- {t:T.growUp,     name:'payoff',      tx:0,ty:3.75,d:12.4,az:25,dy:1.7,f:44,driftAz:-1.35,tr:0.82,driftD:0.1},
+ {t:T.growUp,     name:'payoff',      tx:-0.25,ty:3.7,d:11.8,az:22,dy:1.7,f:44,driftAz:-1.35,tr:0.82,driftD:0.1},
 ];
 window.__cues=KEYS.map(k=>({t:+k.t.toFixed(2),name:k.name,pose:k.name}));
 function driftPose(k,dt){ const dd=(k.driftD!==undefined?k.driftD:-0.15)*dt;
   return {tx:k.tx+Math.sign(k.driftAz)*0.025*dt,ty:k.ty+0.018*dt,
-    d:Math.max(7.2,k.d+dd),az:k.az+k.driftAz*dt,dy:k.dy-0.04*dt,f:k.f}; }
+    d:Math.max(6.2,k.d+dd),az:k.az+k.driftAz*dt,dy:k.dy-0.04*dt,f:k.f}; }
 function camParamsAt(t){ let i=0; for(let j=0;j<KEYS.length;j++) if(t>=KEYS[j].t) i=j;
   const k=KEYS[i],nxt=KEYS[i+1];
   if(nxt){ const tr=nxt.tr||0.68,tStart=nxt.t-tr;
@@ -373,7 +413,7 @@ let focusWorld=V3(0.6,4.2,1.2), recvWorld=V3(0.6,4.2,1.2);
 const LABELS=[
  {txt:'FOCAL POINT',t0:T.focal,t1:LE(5)+0.6,at:()=>focusWorld,dx:0.1,dy:-0.04,big:true},
  {txt:'RECEIVER',t0:T.receiver,t1:LE(7)+0.6,at:()=>recvWorld,dx:0.09,dy:0.05,big:true},
- {txt:'35,786 KM',t0:T.heroNum,t1:LE(15)+1.1,at:()=>V3(2.1,6.3,-2.2),dx:0,dy:-0.1,huge:true},
+ {txt:'35,786 KM',t0:T.heroNum,t1:LE(15)+1.1,at:()=>V3(1.3,5.7,-2.1),dx:-0.04,dy:-0.08,huge:true},
 ];
 function project(v){const p=v.clone().project(camera);return[(p.x*0.5+0.5)*W,(-p.y*0.5+0.5)*H];}
 window.__project=(x,y,z)=>{const p=project(V3(x,y,z));return[p[0]/W,p[1]/H];};
@@ -393,15 +433,24 @@ function update(t){
   satG.rotation.z=Math.sin(t*0.4)*0.045; satG.rotation.y=Math.sin(t*0.27)*0.09;
   satBlink.visible=Math.sin(t*4.2)>0.25;
   M.gold.color.setHex(0xd8a83c).multiplyScalar(1-e.miss*0.45);
-  // spoon -> dish morph (same centre, handle shrinks as mount grows)
-  const spoonScale=(1-e.morph)*(1-e.payoff)+e.payoff*0.46;
-  spoonG.visible=spoonScale>0.02;
+  // spoon -> dish morph: bowl widens/flattens to round, handle shrinks,
+  // spoon fades only in the last third while the dish grows through it
+  const mE=smoother(e.morph);
+  const spoonScale=(1-0.3*mE)*(1-e.payoff)+e.payoff*0.58;
+  const spoonOpacity=e.payoff>0.02?sstep(0.02,0.55,e.payoff):1-sstep(0.62,0.98,mE);
+  spoonG.visible=spoonOpacity>0.02;
+  spoonMat.opacity=spoonOpacity; spoonInnerMat.opacity=spoonOpacity; spoonRedMat.opacity=spoonOpacity;
   spoonG.scale.setScalar(Math.max(0.001,spoonScale));
-  spoonG.position.set(lerp(CENTRE.x,-1.85,e.payoff),lerp(CENTRE.y,1.85,e.payoff),
-    lerp(CENTRE.z,2.7,e.payoff));
-  spoonG.rotation.set(-0.42+Math.sin(t*0.8)*0.02,-0.3,-0.22+e.payoff*0.35);
+  spoonBowl.scale.set(lerp(0.95,1.28,mE),lerp(1.18,1.28,mE),lerp(0.36,0.16,mE));
+  spoonInner.scale.set(lerp(0.78,1.12,mE),lerp(1.08,1.12,mE),lerp(0.26,0.1,mE));
+  spoonHandle.scale.set(1,1-0.82*mE,1); spoonHandle.position.y=lerp(-2.05,-0.85,mE);
+  spoonDot.position.y=lerp(-3.05,-1.15,mE); spoonDot.scale.setScalar(1+0.4*mE);
+  spoonG.position.set(lerp(CENTRE.x,0.12,e.payoff),lerp(CENTRE.y,2.0,e.payoff),
+    lerp(CENTRE.z,2.55,e.payoff));
+  spoonG.rotation.set(lerp(-0.42,-0.1,e.payoff)+Math.sin(t*0.8)*0.02,
+    lerp(-0.3,0.06,e.payoff),lerp(-0.22,-0.42,e.payoff));
   dishG.visible=e.morph>0.02;
-  dishG.scale.setScalar(Math.max(0.001,dScale*(0.35+0.65*e.morph)));
+  dishG.scale.setScalar(Math.max(0.001,dScale*(0.58+0.42*mE)));
   dishG.position.set(CENTRE.x,CENTRE.y+ (dScale-0.4)*0.55,CENTRE.z);
   // aim: dish +Z axis tracks satellite; miss slips the aim point away
   const aimPt=satG.position.clone();
@@ -410,6 +459,7 @@ function update(t){
   aimPt.x+=Math.sin(t*0.55)*0.12*(1-e.miss); aimPt.y+=Math.cos(t*0.43)*0.09*(1-e.miss);
   dishG.lookAt(aimPt);
   dishG.updateMatrixWorld(true);
+  if(mE>0.02&&e.payoff<0.02) spoonG.quaternion.slerp(dishG.quaternion,mE*0.8);
   const axis=_axis.clone().applyQuaternion(dishG.quaternion).normalize();
   focusWorld=dishG.localToWorld(V3(0,0,F_DISH));
   recvWorld=focusWorld.clone();
@@ -449,7 +499,7 @@ function update(t){
   ghostRing.position.copy(dishG.position).addScaledVector(axis,DEPTH*dScale);
   ghostRing.quaternion.copy(dishG.quaternion);
   ghostRing.scale.setScalar(R_DISH*dScale*(1+e.ghost*0.85));
-  ghostRing.material.opacity=0.75*e.ghost;
+  ghostRing.material.opacity=0.32*e.ghost;
   // beam cone: satellite -> dish, narrows on narrower beat
   const beamOn=sstep(T.aim-0.4,T.narrower,t)*(1-e.miss*0.85);
   beamMat.opacity=0.13*beamOn;
@@ -516,7 +566,43 @@ function captionAt(t){ if(t<SEQ[0].t0-0.15) return[-1,-1,false];
   if(t>last.t1+0.55&&(!nxt||t<nxt.t0-0.15)) return[li,99,li===LINES.length-1&&t<last.t1+0.85];
   const said=inLine.filter(s=>s.t0-0.05<=t);
   return[li,said.length?said.at(-1).k:-1,true]; }
+function drawGainBars(t){
+  const t0=T.squared-0.85, t1=LE(9)+0.75;
+  const a=sstep(t0,t0+0.45,t)*(1-sstep(t1-0.4,t1,t)); if(a<=0) return;
+  const dbl=sstep(T.double-0.1,T.four+0.35,t);        // width 1 -> 2
+  const pw=W*0.9, ph=H*0.205, px=(W-pw)/2, py=H*0.745;
+  octx.save(); octx.globalAlpha=a;
+  octx.fillStyle='rgba(6,20,34,0.88)'; octx.beginPath(); octx.roundRect(px,py,pw,ph,26); octx.fill();
+  octx.strokeStyle='rgba(83,216,255,0.85)'; octx.lineWidth=Math.max(2,H*0.0018); octx.stroke();
+  const fs=Math.round(H*0.03);
+  octx.font=`700 ${fs}px Montserrat,"Segoe UI",sans-serif`; octx.textBaseline='middle';
+  // WIDTH row: one bar that visibly doubles, end ticks
+  const bx=px+pw*0.27, bwMax=pw*0.53, by=py+ph*0.3, bh=ph*0.2;
+  octx.fillStyle='#fff'; octx.textAlign='right'; octx.fillText('WIDTH',bx-fs*0.45,by+bh/2);
+  octx.fillStyle='rgba(255,255,255,0.18)'; octx.beginPath(); octx.roundRect(bx,by,bwMax,bh,10); octx.fill();
+  const bw=bwMax*(0.5+0.5*dbl);
+  octx.fillStyle='#ffb52a'; octx.beginPath(); octx.roundRect(bx,by,bw,bh,10); octx.fill();
+  octx.strokeStyle='#fff'; octx.lineWidth=Math.max(3,H*0.0028);
+  for(const fx of[0,0.5,1]){ octx.beginPath();
+    octx.moveTo(bx+bwMax*fx,by-bh*0.35); octx.lineTo(bx+bwMax*fx,by+bh*1.35); octx.stroke(); }
+  octx.textAlign='left'; octx.fillStyle='#ffb52a';
+  octx.fillText(dbl>0.55?'2×':'1×',bx+bw+fs*0.35,by+bh/2);
+  // POWER row: 1 block -> 4 blocks filling in sequence
+  const py2=py+ph*0.66, bh2=ph*0.24, gap=pw*0.018, blk=(bwMax-gap*3)/4;
+  octx.fillStyle='#fff'; octx.textAlign='right'; octx.fillText('POWER',bx-fs*0.45,py2+bh2/2);
+  const filled=1+3*sstep(T.double+0.15,T.four+0.45,t);
+  for(let i=0;i<4;i++){ const f=clamp01(filled-i);
+    octx.fillStyle='rgba(255,255,255,0.16)';
+    octx.beginPath(); octx.roundRect(bx+i*(blk+gap),py2,blk,bh2,10); octx.fill();
+    if(f>0){ octx.fillStyle='#53d8ff';
+      octx.beginPath(); octx.roundRect(bx+i*(blk+gap),py2,blk*f,bh2,10); octx.fill(); } }
+  octx.textAlign='left'; octx.fillStyle='#53d8ff';
+  octx.font=`800 ${Math.round(H*0.036)}px Montserrat,"Segoe UI",sans-serif`;
+  octx.fillText(filled>3.4?'4×':(filled>1.4?'…':'1×'),bx+bwMax+fs*0.35,py2+bh2/2);
+  octx.restore(); octx.textAlign='left';
+}
 function drawOverlay(t){
+  drawGainBars(t);
   for(const L of LABELS){
     const a=sstep(L.t0,L.t0+0.35,t)*(1-sstep(L.t1-0.35,L.t1,t)); if(a<=0) continue;
     const [ax,ay]=project(L.at());
